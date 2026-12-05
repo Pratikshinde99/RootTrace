@@ -17,20 +17,17 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   onAction,
 }) => {
   return (
-    <div className="flex flex-col items-center justify-center p-8 text-center bg-surface-container-low rounded-xl border border-surface-container-high/60 my-4">
-      <div className="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center text-secondary mb-3">
+    <div className="flex flex-col items-center justify-center p-10 text-center bg-white rounded-xl border border-slate-200 shadow-xs my-2">
+      <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 mb-3">
         <Icon name={icon} size={24} aria-hidden="true" />
       </div>
-      <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold mb-1">
-        {title}
-      </h3>
-      <p className="font-body-sm text-body-sm text-secondary max-w-sm mb-4">
-        {description}
-      </p>
+      <h3 className="text-base text-slate-900 font-semibold mb-1">{title}</h3>
+      <p className="text-xs text-slate-500 max-w-sm mb-4">{description}</p>
       {actionLabel && onAction && (
         <button
+          type="button"
           onClick={onAction}
-          className="px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-xs font-medium transition-colors border border-surface-container-high focus-visible:ring-2 focus-visible:ring-primary outline-none"
+          className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
         >
           {actionLabel}
         </button>

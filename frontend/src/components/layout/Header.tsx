@@ -1,73 +1,81 @@
+import { useNavigate } from 'react-router-dom'
+import { Plus } from 'lucide-react'
 import { useScan } from '../../context/ScanContext'
 
 export default function Header() {
-  const { currentScan, findings, scopeMetrics, isDemoMode } = useScan()
+  const navigate = useNavigate()
+  const { currentScan, scansList, findings, scopeMetrics, isDemoMode, setDemoMode } = useScan()
 
-  const repoName = currentScan?.repository_name || (isDemoMode ? 'payment-api' : 'No repo scanned')
-  const branchName = currentScan?.branch || (isDemoMode ? 'main' : '—')
-  const activeFindingsCount = isDemoMode ? 42 : findings.length
-  const kevCount = isDemoMode ? 1 : scopeMetrics.activeKevCount
+  const usingSampleFallback = isDemoMode || (!currentScan && scansList.length === 0)
+  const repoName = currentScan?.repository_name || (usingSampleFallback ? 'payment-api' : 'No repository scanned')
+  const branchName = currentScan?.branch || (usingSampleFallback ? 'main' : '—')
+  const activeFindingsCount = findings.length
+  const kevCount = scopeMetrics.activeKevCount
+
+  const handleNewScan = () => {
+    navigate(`/overview?newScan=${Date.now()}`)
+  }
 
   return (
-    <header className="fixed top-0 left-0 md:left-[220px] right-0 h-14 bg-surface/90 backdrop-blur-md border-b border-surface-container-high/60 shadow-[var(--shadow-card)] z-40">
-      <div className="h-14 w-full px-[var(--spacing-space-lg)] flex items-center justify-between gap-[var(--spacing-space-md)]">
-        {/* Left cluster */}
-        <div className="flex items-center gap-[var(--spacing-space-md)]">
-          {/* Mobile brand — visible only below md */}
-          <span className="md:hidden font-[var(--font-family-headline)] text-[24px] leading-[32px] tracking-tight text-on-surface">
+    <header className="fixed top-0 left-0 md:left-[230px] right-0 h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 z-40">
+      <div className="h-14 w-full px-6 flex items-center justify-between gap-4">
+        {/* Left: Brand (mobile) + Active Repository Context */}
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="md:hidden text-lg font-bold text-slate-900 tracking-tight">
             RootTrace
           </span>
 
-          {/* Context selector pill */}
-          <div className="hidden md:flex items-center gap-[var(--spacing-space-xs)] px-[var(--spacing-space-sm)] py-1 rounded-[var(--radius-DEFAULT)] bg-surface-container-low font-[var(--font-family-mono)] text-[12px] leading-[18px] text-on-surface border border-surface-container-high/50">
-            <span className="font-medium">{repoName}</span>
-            <span className="text-secondary">/</span>
-            <span className="text-secondary font-medium">{branchName}</span>
+          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 font-mono text-xs text-slate-800">
+            <span className="font-semibold truncate max-w-[180px]">{repoName}</span>
+            <span className="text-slate-400">/</span>
+            <span className="text-slate-600">{branchName}</span>
           </div>
 
-          {/* Status pills — desktop only */}
-          <div className="hidden lg:flex items-center gap-[var(--spacing-space-xs)] px-[var(--spacing-space-sm)] py-1 rounded-[var(--radius-DEFAULT)] bg-surface-container-low border border-surface-container-high/50 font-[var(--font-family-mono)] text-[11px] leading-[14px] text-on-surface">
-            <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
-            <span className="font-medium">{activeFindingsCount} Active Findings</span>
-            <span className="text-secondary">•</span>
-            <span className="text-primary font-semibold flex items-center gap-1.5">
-              <span className={`w-1.5 h-1.5 rounded-full ${kevCount > 0 ? 'bg-primary animate-pulse' : 'bg-secondary'}`} />
-              {kevCount} KEV Active
+          <div className="hidden lg:flex items-center gap-2 text-xs">
+            <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium">
+              {activeFindingsCount} {activeFindingsCount === 1 ? 'Vulnerability' : 'Vulnerabilities'}
             </span>
+            {kevCount > 0 ? (
+              <span className="px-2.5 py-1 rounded-md bg-red-50 text-red-700 border border-red-200 font-semibold flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
+                {kevCount} Exploited in Wild (KEV)
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+                0 Active KEV
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Right cluster */}
-        <div className="flex items-center gap-[var(--spacing-space-md)]">
-          {/* Search bar — desktop only */}
-          <div className="hidden md:flex items-center gap-[var(--spacing-space-sm)] bg-surface-container-lowest border border-surface-container-high/50 px-[var(--spacing-space-md)] py-1.5 rounded-[var(--radius-DEFAULT)] w-80 shadow-[var(--shadow-card)]">
-            <svg className="w-4 h-4 text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <span className="text-[13px] leading-[20px] text-secondary flex-1 truncate select-none">
-              Search origin, dependency, CVE...
-            </span>
-            <kbd className="min-w-[44px] h-6 px-1.5 rounded-[var(--radius-DEFAULT)] bg-surface-container text-on-surface-variant font-[var(--font-family-mono)] text-[12px] flex items-center justify-center font-medium select-none border border-surface-container-high">
-              ⌘K
-            </kbd>
-          </div>
+        {/* Right: Mode Switcher + Working New Scan Button */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setDemoMode(!isDemoMode)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer flex items-center gap-2 ${
+              usingSampleFallback
+                ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+            }`}
+            title="Switch between sample demo data and your real scanned projects"
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                usingSampleFallback ? 'bg-amber-500' : 'bg-emerald-600'
+              }`}
+            />
+            <span>{usingSampleFallback ? 'Sample Mode' : 'Live Mode'}</span>
+          </button>
 
-          {/* Actions */}
-          <div className="flex items-center gap-[var(--spacing-space-sm)]">
-            <button
-              aria-label="Notifications"
-              className="w-8 h-8 rounded-[var(--radius-DEFAULT)] flex items-center justify-center hover:bg-surface-container text-secondary transition-colors"
-            >
-              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
-              </svg>
-            </button>
-            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary">
-              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-              </svg>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={handleNewScan}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Scan</span>
+          </button>
         </div>
       </div>
     </header>

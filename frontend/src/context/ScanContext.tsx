@@ -19,8 +19,8 @@ import {
   DEMO_FINDINGS,
   DEMO_EXPOSURE_ROUTES,
   DEMO_SCOPE_METRICS,
-  DEMO_MONITORED_REPOS,
   DEMO_GRAPH_NODES,
+  DEMO_GRAPH_EDGES,
 } from '../fixtures/demoData'
 
 interface ScanContextValue {
@@ -32,6 +32,7 @@ interface ScanContextValue {
   scanStep: string | null
   scanError: string | null
   isDemoMode: boolean
+  backendOffline: boolean
 
   // Computed domain views
   findings: Finding[]
@@ -60,14 +61,15 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [scanStep, setScanStep] = useState<string | null>(null)
   const [scanError, setScanError] = useState<string | null>(null)
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false)
+  const [backendOffline, setBackendOffline] = useState<boolean>(false)
 
   // Fetch scans list on initial load
   const refreshScans = useCallback(async () => {
     try {
       const list = await api.listScans(20)
+      setBackendOffline(false)
       setScansList(list)
 
-      // If no scan is currently selected and we have scans, load the newest one
       if (list.length > 0 && !currentScan) {
         const newest = list[0]
         const fullScan = await api.getScan(newest.scan_id)
@@ -80,7 +82,7 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
     } catch {
-      // Backend not running or no scans yet — user can run a scan or use demo mode
+      setBackendOffline(true)
     }
   }, [currentScan])
 
@@ -94,6 +96,7 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setScanError(null)
     try {
       const scanData = await api.getScan(scanId)
+      setBackendOffline(false)
       setCurrentScan(scanData)
       try {
         const graphData = await api.getScanGraph(scanId)
@@ -120,10 +123,10 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setScanStep('Ingesting repository and validating lockfile...')
 
     try {
-      setScanStep('Building dependency graph and topological depths...')
+      setScanStep('Building dependency graph and correlating advisories...')
       const response = await api.scanRepository(url, branch)
 
-      setScanStep('Persisting multi-source intelligence and risk priorities...')
+      setBackendOffline(false)
       setCurrentScan(response)
       setIsDemoMode(false)
 
@@ -131,7 +134,7 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const graphData = await api.getScanGraph(response.scan_id)
         setCurrentGraph(graphData)
       } catch {
-        // graph failure non-fatal
+        // non-fatal
       }
 
       await refreshScans()
@@ -156,10 +159,11 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const startLockfileScan = useCallback(async (file: File, repoName?: string, branch?: string): Promise<boolean> => {
     setIsLoading(true)
     setScanError(null)
-    setScanStep('Uploading lockfile and constructing dependency tree...')
+    setScanStep('Uploading lockfile and analyzing dependencies...')
 
     try {
       const response = await api.uploadLockfile(file, repoName, branch)
+      setBackendOffline(false)
       setCurrentScan(response)
       setIsDemoMode(false)
 
@@ -167,7 +171,7 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const graphData = await api.getScanGraph(response.scan_id)
         setCurrentGraph(graphData)
       } catch {
-        // graph failure non-fatal
+        // non-fatal
       }
 
       await refreshScans()
@@ -190,50 +194,38 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearError = useCallback(() => setScanError(null), [])
 
-  // Computed domain views based on active scan or demo mode
+  const usingSample = isDemoMode || (!currentScan && scansList.length === 0)
+
   const findings: Finding[] = useMemo(() => {
-    if (isDemoMode || (!currentScan && scansList.length === 0)) {
-      return DEMO_FINDINGS
-    }
+    if (usingSample) return DEMO_FINDINGS
     if (!currentScan) return []
     return currentScan.findings.map((f) => mapFindingOutToFinding(f, currentScan))
-  }, [isDemoMode, currentScan, scansList.length])
+  }, [usingSample, currentScan])
 
   const exposureRoutes: ExposureRoute[] = useMemo(() => {
-    if (isDemoMode || (!currentScan && scansList.length === 0)) {
-      return DEMO_EXPOSURE_ROUTES
-    }
+    if (usingSample) return DEMO_EXPOSURE_ROUTES
     return mapFindingsToExposureRoutes(findings)
-  }, [isDemoMode, currentScan, scansList.length, findings])
+  }, [usingSample, findings])
 
   const scopeMetrics: ScopeMetrics = useMemo(() => {
-    if (isDemoMode || (!currentScan && scansList.length === 0)) {
-      return DEMO_SCOPE_METRICS
-    }
+    if (usingSample) return DEMO_SCOPE_METRICS
     return mapScanToScopeMetrics(currentScan, scansList.length)
-  }, [isDemoMode, currentScan, scansList.length])
+  }, [usingSample, currentScan, scansList.length])
 
   const monitoredRepos: MonitoredRepo[] = useMemo(() => {
-    if (isDemoMode || (!currentScan && scansList.length === 0)) {
-      return DEMO_MONITORED_REPOS
-    }
     if (!currentScan) return []
     return [mapScanToMonitoredRepo(currentScan)]
-  }, [isDemoMode, currentScan, scansList.length])
+  }, [currentScan])
 
   const graphNodes: GraphNodeData[] = useMemo(() => {
-    if (isDemoMode || !currentGraph) {
-      return DEMO_GRAPH_NODES
-    }
+    if (usingSample || !currentGraph) return DEMO_GRAPH_NODES
     return mapGraphResponseToNodes(currentGraph)
-  }, [isDemoMode, currentGraph])
+  }, [usingSample, currentGraph])
 
   const graphEdges: GraphEdgeData[] = useMemo(() => {
-    if (isDemoMode || !currentGraph) {
-      return []
-    }
+    if (usingSample || !currentGraph) return DEMO_GRAPH_EDGES
     return mapGraphResponseToEdges(currentGraph)
-  }, [isDemoMode, currentGraph])
+  }, [usingSample, currentGraph])
 
   const value: ScanContextValue = {
     currentScan,
@@ -243,6 +235,7 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
     scanStep,
     scanError,
     isDemoMode,
+    backendOffline,
     findings,
     exposureRoutes,
     scopeMetrics,

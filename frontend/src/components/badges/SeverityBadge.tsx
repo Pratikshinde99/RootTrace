@@ -6,24 +6,24 @@ interface SeverityBadgeProps {
 
 const severityConfig = {
   CRITICAL: {
-    bg: 'bg-error-container',
-    text: 'text-on-error-container',
-    border: 'border-error/20',
+    bg: 'bg-red-50',
+    text: 'text-red-700',
+    border: 'border-red-200',
   },
   HIGH: {
-    bg: 'bg-primary-fixed',
-    text: 'text-on-primary-fixed-variant',
-    border: 'border-primary/20',
+    bg: 'bg-orange-50',
+    text: 'text-orange-700',
+    border: 'border-orange-200',
   },
   MEDIUM: {
-    bg: 'bg-surface-container-high',
-    text: 'text-on-surface-variant',
-    border: 'border-outline-variant/30',
+    bg: 'bg-amber-50',
+    text: 'text-amber-800',
+    border: 'border-amber-200',
   },
   LOW: {
-    bg: 'bg-surface-container-low',
-    text: 'text-secondary',
-    border: 'border-surface-container-high',
+    bg: 'bg-slate-100',
+    text: 'text-slate-700',
+    border: 'border-slate-200',
   },
 }
 
@@ -32,11 +32,11 @@ export default function SeverityBadge({ score, severity, showScore = true }: Sev
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-DEFAULT)] border ${config.bg} ${config.text} ${config.border} font-[var(--font-family-mono)] text-[11px] leading-[14px] font-semibold tracking-wide`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border ${config.bg} ${config.text} ${config.border} text-[11px] font-semibold tracking-wide`}
     >
       <span>{severity}</span>
       {showScore && score !== undefined && (
-        <span className="opacity-90 font-medium">({score.toFixed(1)})</span>
+        <span className="font-mono font-medium opacity-90">({score.toFixed(1)})</span>
       )}
     </span>
   )

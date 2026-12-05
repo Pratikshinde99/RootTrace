@@ -20,32 +20,32 @@ const tierConfig: Record<
     bg: string
     text: string
     border: string
-    glyphColor: string
+    dotColor: string
   }
 > = {
   Critical: {
-    bg: 'bg-[#FFE4E6]',
-    text: 'text-[#9F1239]',
-    border: 'border-[#FDA4AF]',
-    glyphColor: 'text-[#BE123C]',
+    bg: 'bg-red-50',
+    text: 'text-red-700',
+    border: 'border-red-200',
+    dotColor: 'bg-red-600',
   },
   High: {
-    bg: 'bg-[#FFEDD5]',
-    text: 'text-[#9A3412]',
-    border: 'border-[#FDBA74]',
-    glyphColor: 'text-[#EA580C]',
+    bg: 'bg-orange-50',
+    text: 'text-orange-700',
+    border: 'border-orange-200',
+    dotColor: 'bg-orange-500',
   },
   Medium: {
-    bg: 'bg-[#FEF3C7]',
-    text: 'text-[#92400E]',
-    border: 'border-[#FDE68A]',
-    glyphColor: 'text-[#D97706]',
+    bg: 'bg-amber-50',
+    text: 'text-amber-800',
+    border: 'border-amber-200',
+    dotColor: 'bg-amber-500',
   },
   Low: {
-    bg: 'bg-[#F1F5F9]',
-    text: 'text-[#334155]',
-    border: 'border-[#CBD5E1]',
-    glyphColor: 'text-[#475569]',
+    bg: 'bg-slate-100',
+    text: 'text-slate-700',
+    border: 'border-slate-200',
+    dotColor: 'bg-slate-500',
   },
 }
 
@@ -55,12 +55,12 @@ export default function PriorityBadge({ score, isKev = false, showScore = true, 
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-DEFAULT)] border ${config.bg} ${config.text} ${config.border} font-[var(--font-family-mono)] text-[11px] leading-[14px] font-medium tracking-tight`}
-      title={`Deterministic RootTrace Priority: ${tier} (R=${score.toFixed(4)}${isKev ? ', KEV Active' : ''})`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border ${config.bg} ${config.text} ${config.border} text-[11px] font-semibold`}
+      title={`Risk Priority: ${tier} (R=${score.toFixed(4)}${isKev ? ', KEV Active' : ''})`}
     >
-      <span className={`text-[10px] ${config.glyphColor}`}>◆</span>
-      <span className="font-semibold">{tier}</span>
-      {showScore && <span className="opacity-90">R={score.toFixed(4)}</span>}
+      <span className={`w-1.5 h-1.5 rounded-full ${config.dotColor}`} />
+      <span>{tier}</span>
+      {showScore && <span className="font-mono opacity-85 font-medium">{score.toFixed(2)}</span>}
     </span>
   )
 }

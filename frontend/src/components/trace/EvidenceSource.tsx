@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
+import { ExternalLink, Code } from 'lucide-react'
 import type { EvidenceSourceRecord } from '../../types'
-import Icon from '../common/Icon'
 
 interface EvidenceSourceProps {
   source: EvidenceSourceRecord
@@ -10,87 +10,71 @@ export const EvidenceSource: React.FC<EvidenceSourceProps> = ({ source }) => {
   const [showJson, setShowJson] = useState(false)
 
   return (
-    <div className="relative p-space-md rounded bg-surface-container-low flex flex-col gap-space-xs group hover:bg-surface-container transition-colors border border-surface-container-high/40">
-      {/* Node bullet for the lateral trace stack */}
-      <div
-        className={`absolute -left-6 top-5 w-2 h-2 rounded-full ${
-          source.status === 'Retrieved' ? 'bg-primary' : 'bg-secondary'
-        }`}
-        aria-hidden="true"
-      />
-
+    <div className="p-4 rounded-lg bg-slate-50 flex flex-col gap-2 border border-slate-200">
       {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-space-sm">
-        <div className="flex items-center gap-space-sm flex-wrap">
-          <span className="font-label-lg text-label-lg text-on-surface font-semibold">
-            {source.sourceName}
-          </span>
-          <span className="font-code-inline text-code-inline text-secondary">
-            {source.identifier}
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-sm font-semibold text-slate-900">{source.sourceName}</span>
+          <span className="font-mono text-xs text-slate-600">{source.identifier}</span>
           {source.secondaryIdentifier && (
             <>
-              <span className="font-code-inline text-code-inline text-outline select-none">•</span>
-              <span className="font-code-inline text-code-inline text-secondary">
+              <span className="text-slate-300">•</span>
+              <span className="font-mono text-xs text-slate-600">
                 {source.secondaryIdentifier}
               </span>
             </>
           )}
         </div>
-        <span className="font-label-sm text-label-sm text-secondary px-2 py-0.5 rounded bg-surface-container">
+        <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
           {source.status}
         </span>
       </div>
 
-      {/* Attributes row - no text overlap */}
-      <div className="flex items-center gap-x-space-md gap-y-1 text-body-sm font-body-sm text-on-surface-variant flex-wrap py-1">
+      {/* Attributes */}
+      <div className="flex items-center gap-x-4 gap-y-1 text-xs text-slate-600 flex-wrap py-1">
         {source.attributes.map((attr, idx) => (
-          <React.Fragment key={idx}>
-            <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="text-secondary">{attr.label}:</span>
-              <strong
-                className={`font-medium ${
-                  attr.isAccent ? 'text-primary' : 'text-on-surface'
-                } ${attr.isMono ? 'font-code-inline text-xs' : ''}`}
-              >
-                {attr.value}
-              </strong>
-            </span>
-            {idx < source.attributes.length - 1 && (
-              <span className="text-secondary/50 select-none">•</span>
-            )}
-          </React.Fragment>
+          <span key={idx} className="flex items-center gap-1 whitespace-nowrap">
+            <span className="text-slate-500">{attr.label}:</span>
+            <strong
+              className={`font-semibold ${
+                attr.isAccent ? 'text-blue-700' : 'text-slate-900'
+              } ${attr.isMono ? 'font-mono' : ''}`}
+            >
+              {attr.value}
+            </strong>
+          </span>
         ))}
       </div>
 
-      {/* Action links */}
-      <div className="flex items-center justify-between pt-1 border-t border-surface-container-high/40 flex-wrap gap-2">
+      {/* Links */}
+      <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 flex-wrap gap-2">
         <a
           href={source.officialUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-label-sm text-label-sm text-primary hover:underline flex items-center gap-1"
+          className="text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
         >
           <span>{source.officialUrlText}</span>
-          <Icon name="open_in_new" size={13} aria-hidden="true" />
+          <ExternalLink className="w-3 h-3" />
         </a>
         <button
+          type="button"
           onClick={() => setShowJson(!showJson)}
-          className="font-label-sm text-label-sm text-secondary hover:text-on-surface flex items-center gap-1 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary rounded px-1"
+          className="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
           aria-expanded={showJson}
         >
-          <span>{showJson ? 'Hide Raw Feed JSON' : 'Inspect Raw Feed JSON'}</span>
-          <Icon name="code" size={14} aria-hidden="true" />
+          <Code className="w-3.5 h-3.5" />
+          <span>{showJson ? 'Hide Raw JSON' : 'View Raw JSON'}</span>
         </button>
       </div>
 
-      {/* Expandable JSON Feed */}
       {showJson && (
-        <pre className="mt-2 p-space-sm rounded bg-surface-container-highest font-code-inline text-code-inline text-on-surface overflow-x-auto text-[11px] leading-tight border border-surface-container-high animate-fadeIn">
+        <pre className="mt-1 p-3 rounded-lg bg-slate-900 text-slate-100 font-mono overflow-x-auto text-[11px] leading-relaxed">
           {JSON.stringify(source.rawJson, null, 2)}
         </pre>
       )}
     </div>
   )
 }
+
 export default EvidenceSource

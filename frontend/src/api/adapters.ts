@@ -92,7 +92,7 @@ export function mapFindingOutToFinding(
   const riskScore = f.risk_score ?? 0.0
   const riskPriority = toRiskPriority(f.priority)
 
-  const fixedVersion = f.fixed_version || 'None known'
+  const fixedVersion = f.fixed_version || ''
   const remediationAdvice = f.fixed_version
     ? `Upgrade ${f.package_name} to version ${f.fixed_version} or higher to remediate ${f.canonical_id}.`
     : `No official fix currently published for ${f.canonical_id}. Monitor upstream releases or isolate component.`
@@ -155,7 +155,7 @@ export function mapFindingsToExposureRoutes(findings: Finding[]): ExposureRoute[
     riskPriority: f.riskPriority,
     summary: f.description.slice(0, 160) + (f.description.length > 160 ? '...' : ''),
     path: f.propagationPath,
-    remediationTarget: `${f.packageName}@${f.fixedVersion}`,
+    remediationTarget: f.fixedVersion ? `${f.packageName}@${f.fixedVersion}` : 'No fix yet',
     breakingChangesText: f.depth > 1 ? 'Transitive dependency override recommended.' : 'Direct update compatible.',
   }))
 }
@@ -322,10 +322,11 @@ export function mapEvidenceOutToSourceRecords(f: ApiFindingOut): EvidenceSourceR
         { label: 'Installed Version', value: f.package_version, isMono: true }
       )
     } else if (ev.source === 'NVD') {
+      const cweMatch = f.description?.match(/CWE-\d+/)
       attrs.push(
         { label: 'CVSS v3.1 Score', value: f.cvss_score != null ? String(f.cvss_score) : 'N/A', isAccent: true },
         { label: 'Vector String', value: f.cvss_vector || 'N/A', isMono: true },
-        { label: 'Primary Weakness', value: f.description?.includes('CWE') ? 'CWE-94' : 'NVD Assigned' }
+        { label: 'Primary Weakness', value: cweMatch ? cweMatch[0] : 'NVD Assigned' }
       )
     } else if (ev.source === 'FIRST_EPSS') {
       attrs.push(

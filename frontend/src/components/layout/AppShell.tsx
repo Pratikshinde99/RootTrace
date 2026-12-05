@@ -10,10 +10,10 @@ export default function AppShell() {
       <Sidebar />
 
       {/* Main content area offset by sidebar */}
-      <div className="md:pl-[220px]">
+      <div className="md:pl-[230px]">
         <Header />
 
-        <main className="w-full pt-14 px-[var(--spacing-space-lg)] min-h-screen">
+        <main className="w-full pt-14 px-4 sm:px-6 lg:px-8 min-h-screen">
           <Outlet />
         </main>
       </div>

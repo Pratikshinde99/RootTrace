@@ -16,11 +16,12 @@ export const GraphPath: React.FC<GraphPathProps> = ({
       d={d}
       fill="none"
       markerEnd={isActive ? 'url(#arrow-active)' : 'url(#arrow-idle)'}
-      stroke={isActive ? '#C84B26' : '#D3CEBE'}
+      stroke={isActive ? '#DC2626' : '#CBD5E1'}
       strokeWidth={isActive ? 2 : 1.5}
-      strokeDasharray={isDashed ? '3 3' : undefined}
+      strokeDasharray={isDashed ? '4 4' : undefined}
       className="transition-all duration-300"
     />
   )
 }
+
 export default GraphPath

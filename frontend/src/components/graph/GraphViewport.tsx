@@ -71,10 +71,15 @@ export const GraphViewport: React.FC<GraphViewportProps> = ({
           .map((n) => n.id)
   )
 
-  // Calculate container bounds dynamically
+  // Calculate container bounds dynamically for deep trees (d >= 4)
   const maxNodeY = useMemo(() => {
     const maxY = nodes.reduce((max, n) => Math.max(max, n.y), 0)
     return Math.max(620, maxY + 150)
+  }, [nodes])
+
+  const maxNodeX = useMemo(() => {
+    const maxX = nodes.reduce((max, n) => Math.max(max, n.x), 0)
+    return Math.max(1100, maxX + 280)
   }, [nodes])
 
   return (
@@ -115,8 +120,9 @@ export const GraphViewport: React.FC<GraphViewportProps> = ({
             transformOrigin: 'top left',
             transition: 'transform 0.15s ease-out',
             height: `${maxNodeY}px`,
+            width: `${maxNodeX}px`,
           }}
-          className="min-w-[1100px] pr-12 relative"
+          className="pr-12 relative"
         >
           {/* SVG Connector Splines */}
           <svg
@@ -133,7 +139,7 @@ export const GraphViewport: React.FC<GraphViewportProps> = ({
                 refY="5"
                 viewBox="0 0 10 10"
               >
-                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#D3CEBE" />
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#CBD5E1" />
               </marker>
               <marker
                 id="arrow-active"
@@ -144,7 +150,7 @@ export const GraphViewport: React.FC<GraphViewportProps> = ({
                 refY="5"
                 viewBox="0 0 10 10"
               >
-                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#C84B26" />
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#DC2626" />
               </marker>
             </defs>
 

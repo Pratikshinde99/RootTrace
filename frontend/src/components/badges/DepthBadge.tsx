@@ -9,16 +9,16 @@ export default function DepthBadge({ depth, type }: DepthBadgeProps) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-DEFAULT)] font-[var(--font-family-mono)] text-[11px] leading-[14px] border ${
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
         isRoot
-          ? 'bg-surface-container text-on-surface border-surface-container-high'
+          ? 'bg-slate-100 text-slate-800 border-slate-300'
           : isDirect
-          ? 'bg-surface-container-low text-on-surface-variant border-surface-container-high'
-          : 'bg-primary-fixed/30 text-tertiary border-primary-fixed-dim/50'
+          ? 'bg-blue-50 text-blue-700 border-blue-200'
+          : 'bg-violet-50 text-violet-700 border-violet-200'
       }`}
     >
-      <span className="font-semibold">d={depth}</span>
-      {type && <span className="opacity-75 text-[10px]">({type})</span>}
+      <span className="font-mono font-semibold">d={depth}</span>
+      {type && <span className="text-[11px]">{type}</span>}
     </span>
   )
 }

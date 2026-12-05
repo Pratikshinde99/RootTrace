@@ -1,4 +1,4 @@
-import { Zap } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 
 interface ThreatSignalBadgeProps {
   active?: boolean
@@ -13,8 +13,8 @@ export default function ThreatSignalBadge({
 }: ThreatSignalBadgeProps) {
   if (!active) {
     return (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-DEFAULT)] bg-surface-container text-secondary font-[var(--font-family-mono)] text-[10px] leading-[14px]">
-        KEV: None
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-medium">
+        Not in KEV
       </span>
     )
   }
@@ -22,10 +22,10 @@ export default function ThreatSignalBadge({
   if (compact) {
     return (
       <span
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-DEFAULT)] bg-on-surface text-surface-container-lowest font-[var(--font-family-mono)] text-[10px] leading-[14px] font-bold tracking-wider uppercase shadow-sm"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold tracking-wide uppercase"
         title="Active in CISA Known Exploited Vulnerabilities Catalog"
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+        <span className="w-1.5 h-1.5 rounded-full bg-white" />
         <span>KEV</span>
       </span>
     )
@@ -33,12 +33,11 @@ export default function ThreatSignalBadge({
 
   return (
     <div
-      className="inline-flex items-center gap-1.5 bg-on-surface text-surface-container-lowest px-2.5 py-1 rounded-[var(--radius-DEFAULT)] font-[var(--font-family-mono)] text-[11px] leading-[14px] shadow-sm"
+      className="inline-flex items-center gap-1.5 bg-red-50 text-red-700 border border-red-200 px-2.5 py-1 rounded-full text-[11px] font-semibold"
       title="Confirmed active exploitation in the wild (CISA KEV)"
     >
-      <Zap className="w-3.5 h-3.5 text-primary-fixed fill-primary-fixed" />
-      <span className="font-bold tracking-wider uppercase">{label}</span>
-      <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse ml-0.5" />
+      <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
+      <span>{label}</span>
     </div>
   )
 }

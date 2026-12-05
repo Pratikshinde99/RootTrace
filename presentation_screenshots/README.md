@@ -1,94 +1,87 @@
 # RootTrace — Presentation Screenshots & Review Slide Guide
 
-This folder contains high-resolution (1920×1080) UI screenshots of the RootTrace Software Supply Chain Intelligence platform, organized for your Project Review PowerPoint presentation.
+This folder contains UI screenshots and talking points organized for your Project Review PowerPoint presentation.
+
+> **Note:** After the Phase 3 clean light enterprise UI redesign, re-capture updated screenshots of `/overview`, `/findings`, `/graph`, `/remediation`, `/scans`, and `/findings/:id` to match the current UI.
 
 ---
 
 ## Slide-by-Slide Mapping & Talking Points
 
-### 🖼️ Slide 1: Ingestion & Scan Architecture
+### Slide 1: Ingestion & Security Overview
 * **File:** `Slide01_Onboarding_And_Scan_Page.png`
-* **Route:** `http://localhost:5173/` (`/overview`)
+* **Route:** `http://localhost:5173/overview`
 * **Key Visual Elements:**
-  * GitHub public repository URL ingestion bar
-  * npm lockfile upload fallback (`package-lock.json` v1/v2/v3 support)
-  * Live scan progress indicator and topology scope configuration
+  * Two-tab scan launcher (`Upload Lockfile` for `package-lock.json` v1/v2/v3 and `GitHub Repository` URL ingestion)
+  * 4 Dynamic KPI Cards (`Total Packages`, `Vulnerabilities`, `Policy Blockers`, `Fix Readiness`)
+  * Top Vulnerability Paths with direct links to Dossier
 * **Review Talking Points:**
   * Supports automated ingestion without requiring repository write permissions.
   * Deterministic lockfile parsing extracts direct and transitive dependency trees.
-  * Secure raw archive fetching with SSRF and redirect protection.
+  * Secure archive fetching with HTTPS, SSRF, and path-traversal protection.
 
 ---
 
-### 🖼️ Slide 2: Executive Security Intelligence Dashboard
+### Slide 2: CI/CD Policy Gates & Scan History
 * **File:** `Slide02_Executive_Security_Dashboard.png`
-* **Route:** `http://localhost:5173/overview`
+* **Route:** `http://localhost:5173/scans`
 * **Key Visual Elements:**
-  * Executive KPIs: Total Packages, Scanned Dependencies, Priority Bands (Critical, High, Medium, Low).
-  * Policy Gate evaluation metrics (Blocking vs Non-Blocking).
-  * Multi-source telemetry ingestion status (OSV, NVD, FIRST EPSS, CISA KEV).
+  * Policy Gate status (`BLOCKED` vs `PASSING`) driven by CISA KEV or $R(d,v) \ge 0.70$
+  * Persisted SQLite scan history with instant workspace switching
 * **Review Talking Points:**
-  * Replaces raw CVSS sorting with contextual, supply-chain-aware risk prioritization.
-  * Real-time aggregation of multi-source vulnerability telemetry.
+  * Replaces raw CVSS sorting with contextual, supply-chain-aware policy gating.
+  * Multi-source telemetry correlated across OSV, NVD 2.0, FIRST EPSS, and CISA KEV.
 
 ---
 
-### 🖼️ Slide 3: Vulnerabilities Ledger & Priority Engine
+### Slide 3: Vulnerabilities Ledger & Priority Engine
 * **File:** `Slide03_Vulnerabilities_Ledger.png`
 * **Route:** `http://localhost:5173/findings`
 * **Key Visual Elements:**
-  * Filterable tabular findings ledger with search, priority, ecosystem, and depth filters.
-  * RootTrace Risk Priority score $R(d,v)$, EPSS exploitation probability percentage, and CISA KEV flags.
-  * SARIF 2.1.0 and CSV export capabilities for DevSecOps pipeline integration.
+  * Filterable table with search, Priority tier, Depth (`Direct d=1`, `Transitive d=2`, `Deep d>=3`), and High EPSS ($\ge 50\%$)
+  * Deterministic RootTrace Priority $R(d,v)$, EPSS probability, CISA KEV flag, and verified fixed version
+  * CSV and SARIF 2.1.0 export buttons
 * **Review Talking Points:**
-  * Canonical vulnerability resolution: merges OSV records, GHSA advisories, and CVE IDs into a single source of truth.
-  * Depth-attenuated risk calculation prevents transitive noise from obscuring direct high-impact exposures.
+  * Canonical vulnerability resolution merges OSV, GHSA, and CVE records (`CVE > GHSA > OSV`).
+  * Harmonic depth attenuation prevents deep transitive noise from obscuring direct high-impact exposures.
 
 ---
 
-### 🖼️ Slide 4: Interactive Dependency Graph
+### Slide 4: Interactive Dependency Graph
 * **File:** `Slide04_Interactive_Dependency_Graph.png`
 * **Route:** `http://localhost:5173/graph`
 * **Key Visual Elements:**
-  * Canvas-rendered dependency graph showing root application, direct dependencies ($d=1$), and transitive branches ($d \ge 2$).
-  * Color-coded risk nodes with shortest-path resolution and cycle handling.
-  * Mathematical breakdown card explaining the deterministic risk formula:
-    $$R(d,v) = \left[ 0.6 \cdot \frac{\text{CVSS}}{10} + 0.3 \cdot \text{EPSS} + 0.1 \cdot \text{KEV} \right] \cdot \frac{1}{1 + 0.5(d - 1)}$$
+  * Interactive graph showing Root App ($d=0$), Direct ($d=1$), and Transitive ($d \ge 2$) nodes with vulnerable paths highlighted in red
+  * Dynamic Node Inspector displaying CVSS, EPSS, $G(d)$, and risk score
+  * Accessible List fallback view and JSON / SVG export
 * **Review Talking Points:**
-  * Full topological visibility into deep supply chain dependency chains.
-  * Shortest-path analysis ensures shared transitive packages inherit their most dangerous exposure path.
+  * Shortest-path BFS resolution ensures shared transitive packages inherit their closest exposure path.
+  * Deterministic Risk Formula:
+    $$R(d,v) = 0.45 \cdot \frac{\text{CVSS}}{10.0} + 0.35 \cdot \text{EPSS} + 0.20 \cdot \frac{1}{1 + \ln(1 + d)}$$
 
 ---
 
-### 🖼️ Slide 5: Finding Dossier & Multi-Source Telemetry
+### Slide 5: Finding Dossier & Multi-Source Telemetry
 * **File:** `Slide05_Finding_Dossier_Telemetry.png`
-* **Route:** `http://localhost:5173/findings/3`
+* **Route:** `http://localhost:5173/findings/:id`
 * **Key Visual Elements:**
-  * Focused telemetry on `CVE-2021-23337` (`lodash@4.17.15`).
-  * CVSS v3.1 base score (7.2 / High), EPSS probability (0.2133 / 21.3%), and CISA KEV active status.
-  * Full dependency trace rail: `demo-app -> direct-lib -> lodash@4.17.15`.
+  * Focused telemetry on canonical findings (e.g., `CVE-2021-23337` in `lodash@4.17.15`)
+  * Horizontal dependency chain (`payment-api -> internal-router -> lodash@4.17.15`)
+  * Verified Advisory Sources (`OSV`, `NVD 2.0`, `FIRST EPSS`, `CISA KEV`) with expandable raw JSON
 * **Review Talking Points:**
   * Demonstrates full evidence attribution without fabricated values.
-  * Authoritative advisory records retrieved and validated against official sources.
+  * Step-by-step mathematical proof shows exact contribution of Severity (45%), Exploitability (35%), and Depth Proximity (20%).
 
 ---
 
-### 🖼️ Slide 6: Evidence-Grounded AI Guidance & Remediation
+### Slide 6: AI Remediation Workbench & Grounded Guidance
 * **File:** `Slide06_AI_Guidance_And_Remediation_Card.png`
-* **Route:** `http://localhost:5173/findings/3`
+* **Route:** `http://localhost:5173/remediation` (and lower Dossier view)
 * **Key Visual Elements:**
-  * Emerald `READY` status badge.
-  * Model attribution: `gemini-3.8-flash` via official `google-genai` Python SDK.
-  * Corroborated evidence chips (`CVE-2021-23337`, `OSV:CVE-2021-23337`, `NVD:CVE-2021-23337`, `FIRST_EPSS:CVE-2021-23337`).
-  * Copy-only remediation command (`npm install lodash@4.17.21` or `npm pkg set overrides`).
-  * Explicit limitations note declaring that static analysis cannot guarantee workspace-level semver compatibility.
+  * Verified version comparison (`4.17.15 -> 4.17.21`) and copyable `package.json` `overrides` / CLI commands
+  * Emerald `READY` status badge for Evidence-Grounded AI Guidance (`gemini-3.5-flash` via `google-genai`)
+  * Verified evidence citation chips and limitations notice
 * **Review Talking Points:**
   * **Evidence-First Architecture:** The AI model is strictly interpretive; it cannot alter risk scores, invent fixed versions, or hallucinate citations.
-  * **Zero-Cost Caching:** Subsequent queries hit local SQLite cache in <25ms with 0 upstream API calls.
-  * **Prompt Injection Defense:** Advisory descriptions are wrapped inside `<UNTRUSTED_ADVISORY_TEXT>` tags to prevent indirect prompt injection.
-
----
-
-## Quick Access Folder Paths
-* `C:\Users\asus\OneDrive\Desktop\FYP 27\presentation_screenshots\`
-* `C:\Users\asus\OneDrive\Desktop\FYP 27\RootTrace\presentation_screenshots\`
+  * **Zero-Cost Caching:** Subsequent queries hit local SQLite cache (SHA-256 fingerprint) with 0 upstream LLM calls.
+  * **Prompt Injection Defense:** Advisory descriptions are wrapped inside `<UNTRUSTED_ADVISORY_TEXT>` delimiters.

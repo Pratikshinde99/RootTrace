@@ -12,33 +12,31 @@ export const GraphListFallback: React.FC<GraphListFallbackProps> = ({
   selectedNodeId,
   onSelectNode,
 }) => {
-  // Group nodes by depth
   const depthGroups = [0, 1, 2, 3].map((depth) => ({
     depth,
     label:
       depth === 0
-        ? 'Root Repository (d=0)'
+        ? 'Root Application (d=0)'
         : depth === 1
         ? 'Direct Dependencies (d=1)'
         : depth === 2
         ? 'Transitive Dependencies (d=2)'
-        : 'Deep Transitive Leaves (d≥3)',
-    nodes: nodes.filter((n) => n.depth === depth),
+        : 'Deep Transitive Dependencies (d≥3)',
+    nodes:
+      depth === 3
+        ? nodes.filter((n) => n.depth >= 3)
+        : nodes.filter((n) => n.depth === depth),
   }))
 
   return (
     <div
       role="region"
-      aria-label="Accessible Dependency Hierarchy Tree"
-      className="flex flex-col gap-space-md p-space-md bg-surface-container-low rounded-xl border border-surface-container-high/60"
+      aria-label="Dependency Hierarchy List"
+      className="flex flex-col gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200"
     >
-      <div className="flex items-center justify-between pb-2 border-b border-surface-container-high/40">
-        <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-          Hierarchical Dependency List
-        </h3>
-        <span className="font-label-sm text-xs text-secondary">
-          Accessible Tree View
-        </span>
+      <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+        <h3 className="text-sm text-slate-900 font-bold">Dependency List by Depth</h3>
+        <span className="text-xs text-slate-500">{nodes.length} packages</span>
       </div>
 
       <div className="flex flex-col gap-4">
@@ -47,7 +45,7 @@ export const GraphListFallback: React.FC<GraphListFallbackProps> = ({
 
           return (
             <div key={group.depth} className="flex flex-col gap-2">
-              <h4 className="font-label-sm text-xs uppercase tracking-wider text-secondary font-bold">
+              <h4 className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
                 {group.label}
               </h4>
 
@@ -59,40 +57,43 @@ export const GraphListFallback: React.FC<GraphListFallbackProps> = ({
                   return (
                     <li key={node.id}>
                       <button
+                        type="button"
                         onClick={() => onSelectNode(node)}
-                        className={`w-full text-left p-3 rounded-lg border transition-all flex items-center justify-between gap-2 focus-visible:ring-2 focus-visible:ring-primary outline-none ${
+                        className={`w-full text-left p-3 rounded-lg border transition-all flex items-center justify-between gap-2 cursor-pointer ${
                           isSelected
-                            ? 'bg-surface-container-lowest border-primary ring-2 ring-primary/20 shadow-sm'
-                            : 'bg-surface-container-lowest hover:bg-surface-container-high/40 border-surface-container-high/60'
+                            ? 'bg-blue-50/70 border-blue-600 ring-2 ring-blue-100'
+                            : 'bg-white hover:bg-slate-50 border-slate-200'
                         }`}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div
-                            className={`w-3 h-3 rounded-full shrink-0 ${
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                               isVulnerable
-                                ? 'bg-primary ring-2 ring-primary/30'
+                                ? 'bg-red-600'
                                 : node.depth === 0
-                                ? 'bg-on-surface'
-                                : 'bg-secondary'
+                                ? 'bg-slate-900'
+                                : 'bg-emerald-500'
                             }`}
                           />
                           <div className="flex flex-col min-w-0">
-                            <span className="font-code-inline text-xs font-semibold text-on-surface truncate">
-                              {node.name} <span className="text-secondary font-normal">@{node.version}</span>
+                            <span className="font-mono text-xs font-semibold text-slate-900 truncate">
+                              {node.name}{' '}
+                              <span className="text-slate-500 font-normal">@{node.version}</span>
                             </span>
-                            <span className="font-label-sm text-[11px] text-secondary">
-                              {node.ecosystem} · {node.inActiveTrail ? 'Active Carrier Trail' : 'Standard Resolution'}
+                            <span className="text-[11px] text-slate-500">
+                              {node.ecosystem} ·{' '}
+                              {node.inActiveTrail ? 'Vulnerable exposure path' : 'Clean'}
                             </span>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
                           {isVulnerable && (
-                            <span className="px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-code-inline text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 font-mono text-[11px] font-bold">
                               {node.cveId}
                             </span>
                           )}
-                          <span className="font-code-inline text-[11px] px-1.5 py-0.5 rounded bg-surface-container text-secondary">
+                          <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
                             d={node.depth}
                           </span>
                         </div>
@@ -108,4 +109,5 @@ export const GraphListFallback: React.FC<GraphListFallbackProps> = ({
     </div>
   )
 }
+
 export default GraphListFallback

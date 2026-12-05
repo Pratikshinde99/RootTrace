@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import PageContainer from '../components/layout/PageContainer'
 import FilterFacetBar, { type FilterState } from '../components/ledger/FilterFacetBar'
 import FindingTable from '../components/ledger/FindingTable'
@@ -7,11 +8,10 @@ import Icon from '../components/common/Icon'
 import { useScan } from '../context/ScanContext'
 
 export default function LedgerPage() {
+  const navigate = useNavigate()
   const { findings: allFindings, currentScan, isDemoMode, scopeMetrics } = useScan()
 
-  const [activeLensId, setActiveLensId] = useState<string | null>(
-    allFindings[0]?.id || 'cve-2021-23337'
-  )
+  const [activeLensId, setActiveLensId] = useState<string | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const [filters, setFilters] = useState<FilterState>({
@@ -62,7 +62,7 @@ export default function LedgerPage() {
     a.click()
     a.remove()
     URL.revokeObjectURL(url)
-    showToast('Exported SARIF report: roottrace-findings.sarif.json')
+    showToast('Exported SARIF report.')
   }
 
   const handleExportCsv = () => {
@@ -89,11 +89,7 @@ export default function LedgerPage() {
     a.click()
     a.remove()
     URL.revokeObjectURL(url)
-    showToast('Exported CSV Ledger: roottrace-findings-ledger.csv')
-  }
-
-  const handleRefresh = () => {
-    showToast('Telemetry refreshed: recalculated deterministic risk priorities.')
+    showToast('Exported CSV report.')
   }
 
   const handleResetFilters = () => {
@@ -106,10 +102,8 @@ export default function LedgerPage() {
     })
   }
 
-  // Filter findings based on state
   const filteredFindings = useMemo(() => {
     return allFindings.filter((f) => {
-      // Search matching CVE ID, package name, CWE, title
       if (filters.searchQuery.trim() !== '') {
         const q = filters.searchQuery.toLowerCase()
         const matchCve = f.cveId.toLowerCase().includes(q)
@@ -119,17 +113,14 @@ export default function LedgerPage() {
         if (!matchCve && !matchPkg && !matchCwe && !matchTitle) return false
       }
 
-      // Priority facet
       if (filters.priority !== 'ALL' && f.riskPriority !== filters.priority) {
         return false
       }
 
-      // High EPSS facet (>= 0.50)
       if (filters.highEpssOnly && f.epssScore < 0.5) {
         return false
       }
 
-      // Depth facet
       if (filters.depth !== 'ALL') {
         const depthNum = parseInt(filters.depth, 10)
         if (depthNum === 3) {
@@ -139,7 +130,6 @@ export default function LedgerPage() {
         }
       }
 
-      // Ecosystem facet
       if (filters.ecosystem !== 'ALL' && f.ecosystem !== filters.ecosystem) {
         return false
       }
@@ -150,101 +140,96 @@ export default function LedgerPage() {
 
   const repoName = currentScan?.repository_name || (isDemoMode ? 'payment-api' : 'root-project')
   const branchName = currentScan?.branch || (isDemoMode ? 'main' : '—')
-  const directCount = allFindings.filter((f) => f.depth === 1).length
+  const directCount = allFindings.filter((f) => f.depth <= 1).length
 
   return (
     <PageContainer>
-      <div className="flex flex-col gap-space-lg w-full pb-space-xl">
-        {/* Top Editorial Header & Causal Telemetry */}
-        <div className="flex flex-col gap-space-md pt-space-sm">
-          <div className="flex items-center gap-space-sm text-secondary">
-            <span className="font-code-inline text-code-inline text-on-surface font-medium">
-              {repoName}
-            </span>
-            <span className="font-code-inline text-code-inline text-outline-variant select-none">
-              /
-            </span>
-            <span className="font-code-inline text-code-inline text-secondary">{branchName}</span>
+      <div className="flex flex-col gap-5 w-full pb-12">
+        {/* Clean Header */}
+        <header className="pt-2 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 mb-1">
+              <span className="font-semibold text-slate-800">{repoName}</span>
+              <span>/</span>
+              <span>{branchName}</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Vulnerabilities
+            </h1>
+            <p className="text-sm text-slate-600 mt-1">
+              Click any CVE or <span className="font-medium text-slate-800">Open Dossier</span> to inspect dependency paths, evidence, and remediation fixes.
+            </p>
           </div>
 
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-space-md">
-            <div className="flex flex-col gap-space-xs">
-              <h1 className="font-headline-lg text-headline-lg text-on-surface tracking-tight font-normal">
-                Findings Ledger
-              </h1>
-              <p className="font-body-md text-body-md text-secondary">
-                Causal inventory of prioritized exposures across active manifest callpaths.
-              </p>
+          {/* Summary Badges */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700">
+              <span className="font-mono font-bold text-slate-900 mr-1">{allFindings.length}</span>
+              Total
             </div>
-
-            {/* Telemetry Pill Ribbon */}
-            <div className="flex flex-wrap items-center gap-space-sm bg-surface-container-low p-1.5 rounded-lg shadow-sm border border-surface-container-high/60">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded bg-surface-container-lowest shadow-sm">
-                <span className="font-code-inline text-code-inline font-medium text-on-surface">
-                  {allFindings.length}
-                </span>
-                <span className="font-body-sm text-body-sm text-secondary">Total Findings</span>
-              </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded bg-surface-container-lowest shadow-sm">
-                <span className={`w-2 h-2 rounded-full ${scopeMetrics.activeKevCount > 0 ? 'bg-primary animate-pulse' : 'bg-secondary'}`} />
-                <span className="font-code-inline text-code-inline font-medium text-primary">
-                  {scopeMetrics.activeKevCount} KEV Active
-                </span>
-              </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded bg-surface-container-lowest shadow-sm">
-                <span className="font-code-inline text-code-inline font-medium text-on-surface">
-                  {directCount}
-                </span>
-                <span className="font-body-sm text-body-sm text-secondary">Direct Paths</span>
-              </div>
+            <div className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700">
+              <span className="font-mono font-bold text-slate-900 mr-1">{directCount}</span>
+              Direct
+            </div>
+            <div
+              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${
+                scopeMetrics.activeKevCount > 0
+                  ? 'bg-red-50 border-red-200 text-red-700'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              }`}
+            >
+              <span className="font-mono mr-1">{scopeMetrics.activeKevCount}</span>
+              KEV Active
             </div>
           </div>
-        </div>
+        </header>
 
-        {/* Filter Facet Bar */}
+        {/* Filter Bar */}
         <FilterFacetBar
           filters={filters}
           onFilterChange={setFilters}
           onReset={handleResetFilters}
           onExportSarif={handleExportSarif}
           onExportCsv={handleExportCsv}
-          onRefresh={handleRefresh}
         />
 
-        {/* Toast notification */}
+        {/* Toast */}
         {toastMessage && (
           <div
             role="status"
-            className="p-3 rounded-lg bg-surface-container-highest border border-primary/30 text-on-surface font-body-sm text-xs flex items-center justify-between shadow-md animate-fadeIn"
+            aria-live="polite"
+            className="p-3 rounded-lg bg-slate-900 text-white text-xs flex items-center justify-between shadow-md"
           >
             <div className="flex items-center gap-2">
-              <Icon name="check_circle" size={18} className="text-primary" aria-hidden="true" />
+              <Icon name="check_circle" size={16} className="text-emerald-400" aria-hidden="true" />
               <span>{toastMessage}</span>
             </div>
             <button
+              type="button"
               onClick={() => setToastMessage(null)}
-              className="text-secondary hover:text-on-surface"
-              aria-label="Dismiss toast"
+              className="text-slate-300 hover:text-white cursor-pointer"
+              aria-label="Dismiss notification"
             >
               <Icon name="close" size={16} aria-hidden="true" />
             </button>
           </div>
         )}
 
-        {/* Findings Table or Empty State */}
+        {/* Table or Empty State */}
         {allFindings.length === 0 ? (
           <EmptyState
             icon="verified"
-            title="No Findings in Current Scope"
-            description="The current scan found zero vulnerabilities, or no repository has been scanned yet."
-            actionLabel="Go to Overview & Launch Scan"
-            onAction={() => window.location.assign('/overview')}
+            title="No Vulnerabilities Found"
+            description="No vulnerabilities were detected in the current scan, or no project has been scanned yet."
+            actionLabel="Go to Overview"
+            onAction={() => navigate('/overview')}
           />
         ) : (
           <FindingTable
             findings={filteredFindings}
             activeLensId={activeLensId}
             onToggleLens={setActiveLensId}
+            onResetFilters={handleResetFilters}
           />
         )}
       </div>

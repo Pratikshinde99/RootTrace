@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { ArrowLeft, Download, CheckCircle2, X } from 'lucide-react'
 import PageContainer from '../components/layout/PageContainer'
 import SeverityBadge from '../components/badges/SeverityBadge'
 import PriorityBadge from '../components/badges/PriorityBadge'
@@ -8,7 +9,6 @@ import ProvenanceStack from '../components/trace/ProvenanceStack'
 import RiskCalculation from '../components/intelligence/RiskCalculation'
 import RemediationPanel from '../components/intelligence/RemediationPanel'
 import AiGuidanceCard from '../components/intelligence/AiGuidanceCard'
-import Icon from '../components/common/Icon'
 import { useScan } from '../context/ScanContext'
 import { mapEvidenceOutToSourceRecords } from '../api/adapters'
 import {
@@ -21,7 +21,6 @@ export default function DossierPage() {
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const { findings, currentScan, isDemoMode } = useScan()
 
-  // Find finding from current scan or fallback to demo
   const finding =
     findings.find((f) => f.id === id || f.cveId.toLowerCase() === id?.toLowerCase()) ||
     DEMO_FINDINGS.find((f) => f.id === id || f.cveId.toLowerCase() === id?.toLowerCase()) ||
@@ -55,77 +54,69 @@ export default function DossierPage() {
     a.click()
     a.remove()
     URL.revokeObjectURL(url)
-    setToastMsg(`Evidence Pack exported for ${finding.cveId} (JSON-LD + raw sources)`)
+    setToastMsg(`Evidence pack exported for ${finding.cveId}.`)
     setTimeout(() => setToastMsg(null), 3000)
   }
 
-  const parentPkg = finding.propagationPath && finding.propagationPath.length > 1
-    ? finding.propagationPath[1].name
-    : finding.packageName
+  const parentPkg =
+    finding.propagationPath && finding.propagationPath.length > 1
+      ? finding.propagationPath[1].name
+      : finding.packageName
 
   return (
     <PageContainer>
-      <div className="flex flex-col gap-space-lg w-full pb-space-xl">
-        {/* Breadcrumb Navigation */}
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 font-code-inline text-xs text-secondary pt-2 md:pt-4 flex-wrap"
-        >
-          <Link to="/findings" className="hover:text-on-surface transition-colors flex items-center gap-1">
-            <Icon name="arrow_back" size={14} />
-            <span>Findings Ledger</span>
+      <div className="flex flex-col gap-6 w-full pb-12">
+        {/* Breadcrumb */}
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 pt-2 flex-wrap">
+          <Link to="/findings" className="hover:text-slate-900 flex items-center gap-1 font-medium text-blue-600">
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Vulnerabilities</span>
           </Link>
-          <span className="text-secondary/60 select-none">/</span>
-          <span className="text-on-surface font-medium">{finding.repository}</span>
-          <span className="text-secondary/60 select-none">/</span>
-          <span className="text-secondary">
+          <span>/</span>
+          <span className="font-mono text-slate-700">{finding.repository}</span>
+          <span>/</span>
+          <span className="font-mono text-slate-700">
             {finding.packageName}@{finding.installedVersion}
           </span>
-          <span className="text-secondary/60 select-none">/</span>
-          <span className="text-primary font-semibold px-1.5 py-0.5 rounded bg-surface-container">
-            {finding.cveId}
-          </span>
+          <span>/</span>
+          <span className="font-mono font-semibold text-slate-900">{finding.cveId}</span>
         </nav>
 
-        {/* Dossier Header */}
-        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-2 border-b border-surface-container-high/60">
+        {/* Clean Header */}
+        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
           <div className="flex flex-col gap-2 max-w-4xl">
-            <h1 className="font-headline-lg text-headline-lg text-on-surface tracking-tight font-normal">
-              {finding.title}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-2 font-code-inline text-xs text-secondary">
-              <span className="font-semibold text-on-surface px-2 py-0.5 bg-surface-container rounded">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200">
                 {finding.cveId}
               </span>
-              <span className="text-secondary/60 select-none">•</span>
-              <span className="text-on-surface font-medium">{finding.cwe}</span>
-              <span className="text-secondary/60 select-none">•</span>
-              <span className="px-2 py-0.5 rounded bg-surface-container text-secondary">
-                {finding.ecosystem} ecosystem
+              <span className="text-xs font-medium text-slate-600">{finding.cwe}</span>
+              <span className="text-slate-300">•</span>
+              <span className="text-xs text-slate-600 font-mono">
+                {finding.packageName}@{finding.installedVersion}
               </span>
-              <span className="text-secondary/60 select-none">•</span>
-              <span className="text-secondary">Related Advisory: {finding.advisoryId}</span>
             </div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              {finding.title}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
+              type="button"
               onClick={handleExportPack}
-              className="px-3.5 py-2 rounded bg-surface-container-lowest border border-surface-container-high/60 shadow-sm hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold flex items-center gap-1.5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Icon name="download" size={16} className="text-secondary" />
-              <span>Export Evidence Pack</span>
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>Export JSON</span>
             </button>
             <button
+              type="button"
               onClick={() => {
-                const el = document.getElementById('remediation-section')
-                el?.scrollIntoView({ behavior: 'smooth' })
+                document.getElementById('remediation-section')?.scrollIntoView({ behavior: 'smooth' })
               }}
-              className="px-3.5 py-2 rounded bg-primary text-on-primary hover:bg-primary-hover shadow-sm font-label-md text-xs font-semibold flex items-center gap-1.5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[0.98] cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
             >
-              <Icon name="healing" size={16} />
-              <span>Remediate</span>
+              Jump to Fix
             </button>
           </div>
         </header>
@@ -134,154 +125,116 @@ export default function DossierPage() {
         {toastMsg && (
           <div
             role="status"
-            className="p-3 rounded-lg bg-surface-container-highest border border-primary/30 text-on-surface font-body-sm text-xs flex items-center justify-between shadow-md animate-fadeIn"
+            aria-live="polite"
+            className="p-3 rounded-lg bg-slate-900 text-white text-xs flex items-center justify-between shadow-md"
           >
             <div className="flex items-center gap-2">
-              <Icon name="check_circle" size={18} className="text-primary" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               <span>{toastMsg}</span>
             </div>
             <button
+              type="button"
               onClick={() => setToastMsg(null)}
-              className="text-secondary hover:text-on-surface"
-              aria-label="Dismiss toast"
+              className="text-slate-300 hover:text-white cursor-pointer"
+              aria-label="Dismiss notification"
             >
-              <Icon name="close" size={16} />
+              <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* 4-SIGNAL HUD STRIP */}
-        <section
-          aria-label="Vulnerability Signals"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm"
-        >
-          {/* Signal 1: CVSS Base Score */}
-          <div className="flex flex-col justify-between p-3.5 bg-surface-container-lowest rounded-lg border border-surface-container-high/40">
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-code-inline text-[10px] uppercase tracking-wider text-secondary">
-                CVSS Base Score
-              </span>
-              <SeverityBadge severity={finding.cvssSeverity} />
+        {/* 4 Clean Signal KPI Cards */}
+        <section aria-label="Risk Metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* CVSS */}
+          <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">CVSS Base</span>
+              <SeverityBadge severity={finding.cvssSeverity} showScore={false} />
             </div>
-            <div className="flex flex-col mt-1">
-              <span className="font-headline-sm text-headline-sm font-bold text-on-surface">
-                {finding.cvssScore.toFixed(1)} / 10.0
-              </span>
-              <span className="font-code-inline text-[11px] text-secondary truncate">
-                {finding.cvssVector || 'CVSS:3.1 Base Metrics'}
-              </span>
+            <div className="text-2xl font-bold text-slate-900">
+              {finding.cvssScore.toFixed(1)} <span className="text-sm font-normal text-slate-500">/ 10</span>
             </div>
-            <div className="mt-2 text-secondary text-[11px] flex items-center gap-1.5 pt-2 border-t border-surface-container-high/30">
-              <Icon name="security" size={14} className="text-secondary" />
-              <span>NVD 2.0 Official</span>
-            </div>
+            <span className="font-mono text-[11px] text-slate-500 truncate">
+              {finding.cvssVector || 'NVD CVSS v3.1'}
+            </span>
           </div>
 
-          {/* Signal 2: RootTrace Risk Priority R(d,v) */}
-          <div className="flex flex-col justify-between p-3.5 bg-surface-container-lowest rounded-lg border border-primary/40 shadow-xs">
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-code-inline text-[10px] uppercase tracking-wider text-primary font-semibold">
-                RootTrace Priority
-              </span>
+          {/* RootTrace Risk Score */}
+          <div className="p-4 bg-white rounded-xl border border-blue-200 shadow-xs flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-blue-700 uppercase tracking-wider">RootTrace Score</span>
               <PriorityBadge
                 score={finding.riskScore}
                 isKev={finding.isKev}
                 priority={finding.riskPriority}
+                showScore={false}
               />
             </div>
-            <div className="flex flex-col mt-1">
-              <span className="font-headline-sm text-headline-sm font-bold text-primary">
-                R = {finding.riskScore.toFixed(4)}
-              </span>
-              <span className="font-code-inline text-[11px] text-secondary">
-                {finding.riskPriority.toUpperCase()} PRIORITY (d={finding.depth})
-              </span>
+            <div className="text-2xl font-bold text-slate-900 font-mono">
+              {finding.riskScore.toFixed(4)}
             </div>
-            <div className="mt-2 text-secondary text-[11px] flex items-center gap-1.5 pt-2 border-t border-surface-container-high/30">
-              <Icon name="function" size={14} className="text-primary" />
-              <span>Deterministic formula</span>
-            </div>
+            <span className="text-xs text-slate-500">
+              Depth d={finding.depth} ({finding.depthType})
+            </span>
           </div>
 
-          {/* Signal 3: FIRST EPSS Exploitability */}
-          <div className="flex flex-col justify-between p-3.5 bg-surface-container-lowest rounded-lg border border-surface-container-high/40">
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-code-inline text-[10px] uppercase tracking-wider text-secondary">
-                EPSS Exploitability
-              </span>
-              <span className="font-code-inline text-[11px] px-1.5 py-0.5 rounded bg-surface-container text-primary font-semibold">
-                {(finding.epssScore * 100).toFixed(1)}%
-              </span>
+          {/* EPSS */}
+          <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Exploit Likelihood</span>
+            <div className="text-2xl font-bold text-slate-900">
+              {(finding.epssScore * 100).toFixed(1)}%
             </div>
-            <div className="flex flex-col mt-1">
-              <span className="font-headline-sm text-headline-sm font-medium text-on-surface">
-                {(finding.epssScore * 100).toFixed(1)}% Probability
-              </span>
-              <span className="font-code-inline text-[11px] text-secondary">
-                {finding.epssPercentile.toFixed(1)}th Percentile
-              </span>
-            </div>
-            <div className="mt-2 text-secondary text-[11px] flex items-center gap-1.5 pt-2 border-t border-surface-container-high/30">
-              <Icon name="timeline" size={14} className="text-secondary" />
-              <span>FIRST EPSS — Retrieved</span>
-            </div>
+            <span className="text-xs text-slate-500">
+              FIRST EPSS ({finding.epssPercentile.toFixed(1)}th percentile)
+            </span>
           </div>
 
-          {/* Signal 4: CISA KEV */}
-          <div className="flex flex-col justify-between p-3.5 bg-surface-container-lowest rounded-lg border border-surface-container-high/40">
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-code-inline text-[10px] uppercase tracking-wider text-secondary">
-                CISA KEV Status
-              </span>
+          {/* CISA KEV */}
+          <div
+            className={`p-4 rounded-xl border shadow-xs flex flex-col justify-between gap-2 ${
+              finding.isKev ? 'bg-red-50/50 border-red-200' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">CISA KEV</span>
               <span
-                className={`font-code-inline text-[11px] px-2 py-0.5 rounded font-semibold whitespace-nowrap shrink-0 ${
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                   finding.isKev
-                    ? 'bg-on-surface text-surface-container-lowest font-bold'
-                    : 'bg-surface-container text-[#55534E]'
+                    ? 'bg-red-600 text-white'
+                    : 'bg-slate-100 text-slate-600 border border-slate-200'
                 }`}
               >
                 {finding.isKev ? 'Active' : 'Not Listed'}
               </span>
             </div>
-            <div className="flex flex-col mt-1">
-              <span className="font-headline-sm text-headline-sm font-medium text-on-surface">
-                {finding.isKev ? 'Actively Exploited' : 'Not Listed'}
-              </span>
-              <span className="font-code-inline text-[11px] text-secondary truncate">
-                {finding.isKev ? 'Active in the wild' : 'Checked against CISA KEV'}
-              </span>
+            <div className={`text-lg font-bold ${finding.isKev ? 'text-red-700' : 'text-slate-900'}`}>
+              {finding.isKev ? 'Actively Exploited' : 'No Known Exploit'}
             </div>
-            <div className="mt-2 text-secondary text-[11px] flex items-center gap-1.5 pt-2 border-t border-surface-container-high/30">
-              <Icon name="security" size={14} className="text-secondary" />
-              <span>CISA KEV — Checked</span>
-            </div>
+            <span className="text-xs text-slate-500">
+              {finding.isKev ? 'Blocks pipeline automatically' : 'Checked against CISA catalog'}
+            </span>
           </div>
         </section>
 
-        {/* 12-COLUMN EVIDENCE & FORENSIC GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
-          {/* LEFT 8 COLUMNS: Forensics, Lineage & Provenance */}
-          <div className="lg:col-span-8 flex flex-col gap-space-lg">
-            {/* 1. THE TRACE RAIL */}
-            <section className="p-space-lg rounded bg-surface-container-lowest shadow-sm border border-surface-container-high/60 flex flex-col gap-space-sm">
-              <div className="flex items-center justify-between pb-space-sm flex-wrap gap-2">
-                <div className="flex items-center gap-space-sm">
-                  <span className="w-2.5 h-2.5 rounded-full bg-primary" aria-hidden="true" />
-                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">
-                    The Trace Rail
+        {/* Main 2-Column Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left 8 columns */}
+          <div className="lg:col-span-8 flex flex-col gap-6">
+            {/* How It Enters Your Project */}
+            <section className="p-5 sm:p-6 rounded-xl bg-white shadow-xs border border-slate-200 flex flex-col gap-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    How It Enters Your Project
                   </h2>
-                  <span className="font-label-sm text-xs text-secondary px-2 py-0.5 bg-surface-container rounded">
-                    Supply Chain Transit Path
-                  </span>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Dependency chain from your application root to the vulnerable package.
+                  </p>
                 </div>
-                <span className="font-code-inline text-xs text-secondary">
-                  Direct depth: d={finding.depth} ({finding.depthType})
+                <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                  Depth d={finding.depth} ({finding.depthType})
                 </span>
               </div>
-
-              <p className="font-body-md text-body-md text-on-surface-variant mb-space-sm">
-                Continuous dependency path connecting root manifest to vulnerable package, resolved from current repository lockfile.
-              </p>
 
               <TraceRail
                 steps={finding.propagationPath}
@@ -289,28 +242,7 @@ export default function DossierPage() {
               />
             </section>
 
-            {/* 2. PROVENANCE STACK */}
-            <section className="p-space-lg rounded bg-surface-container-lowest shadow-sm border border-surface-container-high/60 flex flex-col gap-space-sm">
-              <div className="flex items-center justify-between pb-space-sm flex-wrap gap-2">
-                <div className="flex items-center gap-space-sm">
-                  <span className="w-2.5 h-2.5 rounded-full bg-secondary" aria-hidden="true" />
-                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">
-                    Advisory Intelligence &amp; Multi-Source Provenance
-                  </h2>
-                </div>
-                <span className="font-code-inline text-xs text-secondary">
-                  {sources.length} authoritative sources verified
-                </span>
-              </div>
-
-              <p className="font-body-md text-body-md text-on-surface-variant mb-space-sm">
-                Corroborated intelligence records aggregated across OSV, NVD 2.0, FIRST EPSS, and CISA KEV feeds.
-              </p>
-
-              <ProvenanceStack sources={sources} />
-            </section>
-
-            {/* 3. AI REMEDIATION & GUIDANCE CARD */}
+            {/* AI Guidance */}
             <AiGuidanceCard
               findingId={rawFinding?.id ?? (finding.id && !isNaN(Number(finding.id)) ? Number(finding.id) : null)}
               repository={finding.repository}
@@ -319,34 +251,13 @@ export default function DossierPage() {
               fixedVersion={finding.fixedVersion}
               isDemoMode={isDemoMode}
             />
+
+            {/* Verified Advisory Sources (Single Clean Card) */}
+            <ProvenanceStack sources={sources} />
           </div>
 
-          {/* RIGHT 4 COLUMNS: Deterministic Risk Math & Remediation Action */}
-          <div className="lg:col-span-4 flex flex-col gap-space-lg">
-            {/* 1. DETERMINISTIC RISK CALCULATION CARD */}
-            <section className="p-space-lg rounded bg-surface-container-lowest shadow-sm border border-surface-container-high/60 flex flex-col gap-space-md">
-              <div className="flex items-center gap-space-sm">
-                <span className="w-2.5 h-2.5 rounded-full bg-tertiary" aria-hidden="true" />
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">
-                  Risk Equation Breakdown
-                </h2>
-              </div>
-
-              <p className="font-body-sm text-xs text-secondary leading-relaxed">
-                RootTrace Risk Engine evaluates vulnerability severity attenuated by graph topological depth d={finding.depth}.
-              </p>
-
-              <RiskCalculation
-                cvssScore={finding.cvssScore}
-                epssScore={finding.epssScore}
-                depth={finding.depth}
-                riskScore={finding.riskScore}
-                riskPriority={finding.riskPriority}
-                cveId={finding.cveId}
-              />
-            </section>
-
-            {/* 2. REMEDIATION ACTION PANEL */}
+          {/* Right 4 columns */}
+          <div className="lg:col-span-4 flex flex-col gap-6">
             <div id="remediation-section">
               <RemediationPanel
                 installedVersion={finding.installedVersion}
@@ -356,6 +267,15 @@ export default function DossierPage() {
                 compatibilityImpact={finding.compatibilityImpact}
               />
             </div>
+
+            <RiskCalculation
+              cvssScore={finding.cvssScore}
+              epssScore={finding.epssScore}
+              depth={finding.depth}
+              riskScore={finding.riskScore}
+              riskPriority={finding.riskPriority}
+              cveId={finding.cveId}
+            />
           </div>
         </div>
       </div>

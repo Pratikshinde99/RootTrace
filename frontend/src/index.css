@@ -1,116 +1,116 @@
 @import "tailwindcss";
 
 /* ─── Local Font Imports ─────────────────────────────────────────── */
-@import "@fontsource-variable/newsreader";
-@import "@fontsource-variable/newsreader/wght-italic.css";
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/jetbrains-mono";
 
-/* ─── Tracefield Design Tokens ───────────────────────────────────── */
+/* ─── RootTrace Clean Enterprise Design Tokens ────────────────────── */
 @theme {
-  /* ── Brand & Surface Palette ── */
-  --color-surface: #faf9f6;
-  --color-surface-dim: #dbdad7;
-  --color-surface-bright: #faf9f6;
+  /* ── Brand & Surface Palette (Crisp Slate + Pure White) ── */
+  --color-surface: #f8fafc;
+  --color-surface-dim: #cbd5e1;
+  --color-surface-bright: #ffffff;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f4f3f0;
-  --color-surface-container: #efeeeb;
-  --color-surface-container-high: #e9e8e5;
-  --color-surface-container-highest: #e3e2df;
+  --color-surface-container-low: #f1f5f9;
+  --color-surface-container: #e2e8f0;
+  --color-surface-container-high: #cbd5e1;
+  --color-surface-container-highest: #94a3b8;
 
-  --color-on-surface: #1b1c1a;
-  --color-on-surface-variant: #58413b;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #334155;
 
-  --color-inverse-surface: #2f312f;
-  --color-inverse-on-surface: #f2f1ee;
+  --color-inverse-surface: #0f172a;
+  --color-inverse-on-surface: #f8fafc;
 
-  --color-background: #faf9f6;
-  --color-on-background: #1b1c1a;
+  --color-background: #f8fafc;
+  --color-on-background: #0f172a;
 
-  --color-surface-variant: #e3e2df;
-  --color-surface-tint: #aa3612;
+  --color-surface-variant: #e2e8f0;
+  --color-surface-tint: #2563eb;
 
-  /* ── Primary (Burnt Vermilion) ── */
-  --color-primary: #c84b26;
-  --color-primary-hover: #a6330f;
+  /* ── Primary Brand Accent (Clean Royal Blue — Separate from Risk Red/Orange) ── */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
   --color-on-primary: #ffffff;
-  --color-primary-container: #c84b26;
-  --color-on-primary-container: #fffaff;
-  --color-primary-fixed: #ffdbd1;
-  --color-primary-fixed-dim: #ffb5a0;
-  --color-on-primary-fixed: #3b0900;
-  --color-on-primary-fixed-variant: #872100;
-  --color-inverse-primary: #ffb5a0;
+  --color-primary-container: #2563eb;
+  --color-on-primary-container: #ffffff;
+  --color-primary-fixed: #dbeafe;
+  --color-primary-fixed-dim: #93c5fd;
+  --color-on-primary-fixed: #1e3a8a;
+  --color-on-primary-fixed-variant: #1d4ed8;
+  --color-inverse-primary: #93c5fd;
 
-  /* ── Secondary (Neutral Charcoal) ── */
-  --color-secondary: #5c5e63;
+  /* ── Secondary (Readable Neutral Slate) ── */
+  --color-secondary: #475569;
   --color-on-secondary: #ffffff;
-  --color-secondary-container: #dedfe5;
-  --color-on-secondary-container: #606368;
-  --color-secondary-fixed: #e1e2e8;
-  --color-secondary-fixed-dim: #c5c6cc;
-  --color-on-secondary-fixed: #191c20;
-  --color-on-secondary-fixed-variant: #44474c;
+  --color-secondary-container: #e2e8f0;
+  --color-on-secondary-container: #334155;
+  --color-secondary-fixed: #f1f5f9;
+  --color-secondary-fixed-dim: #94a3b8;
+  --color-on-secondary-fixed: #0f172a;
+  --color-on-secondary-fixed-variant: #334155;
 
-  /* ── Tertiary (Deep Terracotta) ── */
-  --color-tertiary: #964226;
+  /* ── Tertiary (Warning / High Amber-Orange) ── */
+  --color-tertiary: #c2410c;
   --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #b55a3b;
-  --color-on-tertiary-container: #fffaff;
-  --color-tertiary-fixed: #ffdbd0;
-  --color-tertiary-fixed-dim: #ffb59d;
-  --color-on-tertiary-fixed: #390b00;
-  --color-on-tertiary-fixed-variant: #7b2e13;
+  --color-tertiary-container: #ea580c;
+  --color-on-tertiary-container: #ffffff;
+  --color-tertiary-fixed: #ffedd5;
+  --color-tertiary-fixed-dim: #fdba74;
+  --color-on-tertiary-fixed: #7c2d12;
+  --color-on-tertiary-fixed-variant: #9a3412;
 
-  /* ── Error ── */
-  --color-error: #ba1a1a;
+  /* ── Error / Critical Alert ── */
+  --color-error: #dc2626;
   --color-on-error: #ffffff;
-  --color-error-container: #ffdad6;
-  --color-on-error-container: #93000a;
+  --color-error-container: #fee2e2;
+  --color-on-error-container: #991b1b;
 
   /* ── Outline ── */
-  --color-outline: #8c716a;
-  --color-outline-variant: #e0bfb7;
+  --color-outline: #94a3b8;
+  --color-outline-variant: #cbd5e1;
 
-  /* ── Risk Telemetry (Decoupled from Brand) ── */
-  --color-risk-critical: #be123c;
+  /* ── Risk Telemetry (Clear Semantic Colors) ── */
+  --color-risk-critical: #dc2626;
   --color-risk-high: #ea580c;
   --color-risk-medium: #d97706;
-  --color-risk-low: #475569;
+  --color-risk-low: #64748b;
 
   /* ── Spacing ── */
   --spacing-space-xs: 0.25rem;
   --spacing-space-sm: 0.5rem;
   --spacing-space-md: 1rem;
   --spacing-space-lg: 1.5rem;
-  --spacing-space-xl: 2.5rem;
+  --spacing-space-xl: 2rem;
   --spacing-gutter: 1.25rem;
   --spacing-gutter-desktop: 2rem;
   --spacing-margin: 1rem;
-  --spacing-margin-desktop: 2.5rem;
+  --spacing-margin-desktop: 2rem;
 
   /* ── Border Radius ── */
-  --radius-sm: 0.125rem;
-  --radius-DEFAULT: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
+  --radius-sm: 0.25rem;
+  --radius-DEFAULT: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
   --radius-xl: 0.75rem;
   --radius-full: 9999px;
 
-  /* ── Typography ── */
-  --font-family-headline: "Newsreader Variable", "Newsreader", Georgia, serif;
-  --font-family-body: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
+  /* ── Typography (Clean Modern Sans + Monospace Only for IDs/Code) ── */
+  --font-family-headline: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-family-body: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-family-mono: "JetBrains Mono Variable", "JetBrains Mono", "Fira Code", monospace;
 
   /* ── Shadows ── */
-  --shadow-card: 0 1px 8px rgba(0, 0, 0, 0.04);
-  --shadow-panel: 0 8px 28px -6px rgba(17, 20, 24, 0.05), 0 2px 6px -2px rgba(17, 20, 24, 0.03);
-  --shadow-modal: 0 24px 48px -12px rgba(17, 20, 24, 0.10);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-panel: 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+  --shadow-modal: 0 20px 40px -12px rgba(15, 23, 42, 0.12);
 }
 
 /* ─── Base Layer ─────────────────────────────────────────────────── */
 @layer base {
-  html, body {
+
+  html,
+  body {
     margin: 0;
     padding: 0;
     background-color: var(--color-background);
@@ -152,29 +152,63 @@
 
 /* ─── Tracefield Motion Keyframes ────────────────────────────────── */
 @keyframes tracefield-draw {
-  0% { stroke-dashoffset: 700; }
-  100% { stroke-dashoffset: 0; }
+  0% {
+    stroke-dashoffset: 700;
+  }
+
+  100% {
+    stroke-dashoffset: 0;
+  }
 }
 
 @keyframes node-awaken {
-  0% { opacity: 0; transform: scale(0.7); }
-  100% { opacity: 1; transform: scale(1); }
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes label-settle {
-  0% { opacity: 0; transform: translateY(4px); }
-  100% { opacity: 1; transform: translateY(0); }
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes ambient-trace-pulse {
-  0%, 100% { opacity: 0; stroke-dashoffset: 350; }
-  15% { opacity: 0.9; }
-  35% { opacity: 0; stroke-dashoffset: -350; }
+
+  0%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 350;
+  }
+
+  15% {
+    opacity: 0.9;
+  }
+
+  35% {
+    opacity: 0;
+    stroke-dashoffset: -350;
+  }
 }
 
 /* Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

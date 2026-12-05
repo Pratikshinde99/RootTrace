@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import Icon from '../common/Icon'
+import { ArrowRight, Check, Copy } from 'lucide-react'
 
 interface RemediationPanelProps {
   installedVersion: string
@@ -20,122 +20,107 @@ export const RemediationPanel: React.FC<RemediationPanelProps> = ({
 }) => {
   const [copiedSnippet, setCopiedSnippet] = useState<string | null>(null)
 
+  const hasValidFix = Boolean(fixedVersion && fixedVersion !== 'None' && fixedVersion !== 'Unfixed')
+
   const copyToClipboard = (text: string, key: string) => {
     navigator.clipboard.writeText(text)
     setCopiedSnippet(key)
     setTimeout(() => setCopiedSnippet(null), 2000)
   }
 
-  const overrideJson = `{\n  "overrides": {\n    "${packageName}": "^${fixedVersion}"\n  }\n}`
+  const overrideJson = hasValidFix
+    ? `{\n  "overrides": {\n    "${packageName}": "^${fixedVersion}"\n  }\n}`
+    : `// No fixed version reported by advisory feeds yet`
 
   return (
     <section
-      className={`p-space-lg rounded bg-surface-container-lowest shadow-md flex flex-col gap-space-md border border-surface-container-high/60 ${className}`}
+      className={`p-5 rounded-xl bg-white shadow-xs flex flex-col gap-4 border border-slate-200 ${className}`}
     >
-      <div className="flex items-center justify-between pb-space-sm flex-wrap gap-2">
-        <div className="flex items-center gap-space-xs">
-          <Icon name="healing" size={20} className="text-primary" aria-hidden="true" />
-          <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">
-            Remediation Action
-          </h2>
-        </div>
-        <span className="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-semibold">
-          Expected compatibility impact: {compatibilityImpact}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h2 className="text-base font-bold text-slate-900">Recommended Fix</h2>
+        <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium border border-slate-200">
+          Impact: {compatibilityImpact}
         </span>
       </div>
 
-      <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
-        Application-level compatibility should be verified through the project's test suite.
-      </p>
-
-      {/* Version Differential Ribbon */}
-      <div className="p-space-md rounded bg-surface-container-low flex items-center justify-between border border-surface-container-high/40">
+      {/* Installed -> Fixed Version Comparison */}
+      <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
         <div className="flex flex-col">
-          <span className="font-label-sm text-label-sm text-secondary">Installed Version</span>
-          <span className="font-code-inline text-code-inline text-error font-semibold">
-            {installedVersion}
-          </span>
+          <span className="text-[11px] font-medium text-slate-500">Installed</span>
+          <span className="font-mono text-sm font-bold text-red-600">{installedVersion}</span>
         </div>
-        <Icon name="trending_flat" size={18} className="text-outline select-none" aria-hidden="true" />
+
+        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+
         <div className="flex flex-col text-right">
-          <span className="font-label-sm text-label-sm text-secondary">Recommended Fix</span>
-          <span className="font-code-inline text-code-inline text-primary font-bold">
-            {fixedVersion}
-          </span>
-        </div>
-      </div>
-
-      {/* Strategy 1: npm override (Recommended) */}
-      <div className="flex flex-col gap-space-xs">
-        <div className="flex items-center justify-between">
-          <span className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface font-semibold">
-            Option A: npm override (Recommended)
-          </span>
-          <span className="font-label-sm text-label-sm text-primary font-medium">
-            Leaves parent specifier untouched
-          </span>
-        </div>
-        <p className="font-body-sm text-body-sm text-secondary">
-          Inject this lockfile resolution override in your root <code className="font-code-inline">package.json</code>:
-        </p>
-
-        <div className="relative group mt-1">
-          <pre className="p-space-sm rounded bg-surface-container-high font-code-inline text-code-inline text-on-surface overflow-x-auto text-[12px] border border-surface-container-high/80">
-            {overrideJson}
-          </pre>
-          <button
-            onClick={() => copyToClipboard(overrideJson, 'override')}
-            className="absolute top-2 right-2 px-2 py-1 rounded bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-sm hover:bg-surface-container flex items-center gap-1 transition-all cursor-pointer border border-surface-container-high/60 focus-visible:ring-2 focus-visible:ring-primary outline-none"
-            aria-label="Copy package.json override snippet"
+          <span className="text-[11px] font-medium text-slate-500">Fixed Version</span>
+          <span
+            className={`font-mono text-sm font-bold ${
+              hasValidFix ? 'text-emerald-600' : 'text-slate-500'
+            }`}
           >
-            <Icon name={copiedSnippet === 'override' ? 'check' : 'content_copy'} size={14} aria-hidden="true" />
-            <span>{copiedSnippet === 'override' ? 'Copied' : 'Copy'}</span>
-          </button>
+            {hasValidFix ? fixedVersion : 'Not available'}
+          </span>
         </div>
       </div>
 
-      {/* Strategy 2: Copyable CLI Command */}
-      <div className="flex flex-col gap-space-xs pt-2">
-        <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-medium">
-          Option B: Copyable CLI Command
-        </span>
-        <div className="relative group mt-1">
-          <div className="p-space-sm rounded bg-surface-container-high font-code-inline text-code-inline text-on-surface flex items-center justify-between text-[12px] border border-surface-container-high/80">
-            <span className="truncate pr-2">{remediationCommand}</span>
-            <button
-              onClick={() => copyToClipboard(remediationCommand, 'cli')}
-              className="text-secondary hover:text-on-surface ml-2 shrink-0 p-1 rounded focus-visible:ring-1 focus-visible:ring-primary outline-none"
-              aria-label="Copy CLI command to clipboard"
-              title="Copy Command"
-            >
-              <Icon name={copiedSnippet === 'cli' ? 'check' : 'content_copy'} size={15} aria-hidden="true" />
-            </button>
+      {hasValidFix ? (
+        <>
+          {/* Option 1: package.json override */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-slate-700">
+              Option 1: Add override in <code className="font-mono">package.json</code>
+            </span>
+            <div className="relative">
+              <pre className="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto">
+                {overrideJson}
+              </pre>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(overrideJson, 'override')}
+                className="absolute top-2 right-2 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] flex items-center gap-1 cursor-pointer"
+              >
+                {copiedSnippet === 'override' ? (
+                  <Check className="w-3 h-3 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                <span>{copiedSnippet === 'override' ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Action Dispatch CTA */}
-      <div className="flex flex-col gap-space-xs pt-space-sm">
-        <button
-          onClick={() => copyToClipboard(overrideJson, 'override-main')}
-          className="w-full py-2.5 px-space-md rounded bg-primary hover:bg-primary-hover text-on-primary font-label-lg text-label-lg shadow transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 outline-none"
-        >
-          <Icon name={copiedSnippet === 'override-main' ? 'check' : 'content_copy'} size={18} aria-hidden="true" />
-          <span>{copiedSnippet === 'override-main' ? 'Copied to Clipboard' : 'Copy Transitive Override'}</span>
-        </button>
+          {/* Option 2: CLI command */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-slate-700">Option 2: Run CLI command</span>
+            <div className="p-2.5 rounded-lg bg-slate-100 border border-slate-200 font-mono text-xs text-slate-900 flex items-center justify-between gap-2">
+              <span className="truncate">{remediationCommand}</span>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(remediationCommand, 'cli')}
+                className="text-slate-600 hover:text-slate-900 shrink-0 p-1 cursor-pointer"
+                aria-label="Copy CLI command"
+              >
+                {copiedSnippet === 'cli' ? (
+                  <Check className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Upstream advisories have not published a fixed version yet. Consider replacing or isolating <code className="font-mono">{packageName}</code>.
+        </p>
+      )}
 
-        <button
-          className="w-full py-2 px-space-md rounded bg-surface-container-low text-on-surface hover:bg-surface-container font-label-lg text-label-lg transition-all flex items-center justify-center gap-2 border border-surface-container-high/60 focus-visible:ring-2 focus-visible:ring-primary outline-none"
-        >
-          <Icon name="tune" size={18} className="text-secondary" aria-hidden="true" />
-          <span>Configure Policy Exception</span>
-        </button>
-      </div>
-
-      <div className="text-center font-body-sm text-[12px] text-secondary pt-1">
-        Resolved from repository lockfile dependency graph.
-      </div>
+      <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+        Verify compatibility by running your project test suite after updating.
+      </p>
     </section>
   )
 }
+
 export default RemediationPanel

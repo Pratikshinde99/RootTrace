@@ -46,8 +46,8 @@ export default function AuthPage() {
           <span className="font-[var(--font-family-headline)] text-[24px] leading-[32px] tracking-tight text-on-surface font-medium">
             RootTrace
           </span>
-          <span className="font-[var(--font-family-mono)] text-[11px] leading-[14px] uppercase px-[var(--spacing-space-xs)] py-0.5 rounded bg-surface-container-highest text-on-surface-variant tracking-widest font-medium">
-            TRACEFIELD
+          <span className="font-[var(--font-family-mono)] text-[11px] leading-[14px] uppercase px-[var(--spacing-space-xs)] py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 tracking-widest font-medium">
+            SECURITY CONSOLE
           </span>
         </div>
       </header>
@@ -100,13 +100,13 @@ export default function AuthPage() {
                 >
                   <defs>
                     <linearGradient id="traceGrad" x1="0%" x2="100%" y1="0%" y2="0%">
-                      <stop offset="0%" stopColor="#C5C6CC" stopOpacity="0.4" />
-                      <stop offset="50%" stopColor="#A6330F" stopOpacity="0.75" />
-                      <stop offset="100%" stopColor="#C84B26" stopOpacity="1" />
+                      <stop offset="0%" stopColor="#94A3B8" stopOpacity="0.4" />
+                      <stop offset="50%" stopColor="#2563EB" stopOpacity="0.75" />
+                      <stop offset="100%" stopColor="#DC2626" stopOpacity="1" />
                     </linearGradient>
                     <linearGradient id="glowGrad" x1="0%" x2="100%" y1="0%" y2="100%">
-                      <stop offset="0%" stopColor="#C84B26" stopOpacity="0.25" />
-                      <stop offset="100%" stopColor="#C84B26" stopOpacity="0" />
+                      <stop offset="0%" stopColor="#DC2626" stopOpacity="0.25" />
+                      <stop offset="100%" stopColor="#DC2626" stopOpacity="0" />
                     </linearGradient>
                   </defs>
 
@@ -141,7 +141,7 @@ export default function AuthPage() {
                   {/* Convergence corridor */}
                   <path
                     d="M 230 50 C 310 50, 320 100, 430 100 L 540 100"
-                    stroke="#C84B26"
+                    stroke="#2563EB"
                     strokeLinecap="round"
                     strokeOpacity="0.85"
                     strokeWidth="1.75"
@@ -214,9 +214,9 @@ export default function AuthPage() {
                       opacity: awakened ? 1 : 0,
                     }}
                   >
-                    <circle cx="0" cy="0" fill="#FAF9F6" r="5.5" stroke="#964226" strokeWidth="2" />
-                    <circle cx="0" cy="0" fill="#964226" r="2" />
-                    <text className="font-[var(--font-family-mono)] text-[10px] font-medium" fill="#964226" x="-14" y="-12">
+                    <circle cx="0" cy="0" fill="#FFFFFF" r="5.5" stroke="#2563EB" strokeWidth="2" />
+                    <circle cx="0" cy="0" fill="#2563EB" r="2" />
+                    <text className="font-[var(--font-family-mono)] text-[10px] font-medium" fill="#2563EB" x="-14" y="-12">
                       d=2
                     </text>
                   </g>
@@ -229,11 +229,11 @@ export default function AuthPage() {
                       opacity: awakened ? 1 : 0,
                     }}
                   >
-                    <circle cx="0" cy="0" fill="#C84B26" r="8" />
+                    <circle cx="0" cy="0" fill="#DC2626" r="8" />
                     <circle cx="0" cy="0" fill="#FFFFFF" r="3" />
                     <text
                       className="font-[var(--font-family-mono)] text-[11px] font-semibold tracking-wider"
-                      fill="#C84B26"
+                      fill="#DC2626"
                       textAnchor="middle"
                       x="0"
                       y="24"

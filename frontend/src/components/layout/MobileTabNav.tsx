@@ -1,55 +1,37 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, FileSearch, Network, ShieldCheck, Sliders } from 'lucide-react'
+import { LayoutDashboard, ShieldAlert, GitBranch, Sparkles, History } from 'lucide-react'
 
 export default function MobileTabNav() {
   const tabs = [
     { to: '/overview', label: 'Overview', icon: LayoutDashboard },
-    { to: '/findings', label: 'Findings', icon: FileSearch },
-    { to: '/graph', label: 'Graph', icon: Network },
-    { to: '#', label: 'Gates', icon: ShieldCheck },
-    { to: '#', label: 'Settings', icon: Sliders },
+    { to: '/findings', label: 'Findings', icon: ShieldAlert },
+    { to: '/graph', label: 'Graph', icon: GitBranch },
+    { to: '/remediation', label: 'AI Fix', icon: Sparkles },
+    { to: '/scans', label: 'Scans', icon: History },
   ]
 
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-xl border-t border-surface-container-high/60 shadow-[0_-2px_12px_rgba(0,0,0,0.04)] pb-[env(safe-area-inset-bottom,0px)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom,0px)]"
     >
       <div className="h-16 px-2 flex items-center justify-around">
         {tabs.map((tab) => {
-          const Icon = tab.icon
-          const isPlaceholder = tab.to === '#'
-
-          if (isPlaceholder) {
-            return (
-              <span
-                key={tab.label}
-                className="flex flex-col items-center justify-center min-w-[56px] h-11 text-on-surface-variant/60 cursor-default"
-              >
-                <Icon className="w-5 h-5" />
-                <span className="font-[var(--font-family-mono)] text-[10px] mt-0.5 tracking-tight">
-                  {tab.label}
-                </span>
-              </span>
-            )
-          }
-
+          const IconComponent = tab.icon
           return (
             <NavLink
               key={tab.label}
               to={tab.to}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center min-w-[56px] h-11 transition-colors ${
+                `flex flex-col items-center justify-center min-w-[56px] h-11 rounded-lg transition-colors ${
                   isActive
-                    ? 'text-primary font-semibold'
-                    : 'text-on-surface-variant hover:text-on-surface'
+                    ? 'text-blue-600 font-semibold'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`
               }
             >
-              <Icon className="w-5 h-5" />
-              <span className="font-[var(--font-family-mono)] text-[10px] mt-0.5 tracking-tight">
-                {tab.label}
-              </span>
+              <IconComponent className="w-5 h-5" />
+              <span className="text-[10px] mt-0.5">{tab.label}</span>
             </NavLink>
           )
         })}
