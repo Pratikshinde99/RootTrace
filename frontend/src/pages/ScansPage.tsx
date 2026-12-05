@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { ShieldAlert, CheckCircle2, Clock, ArrowRight } from 'lucide-react'
 import PageContainer from '../components/layout/PageContainer'
 import PriorityBadge from '../components/badges/PriorityBadge'
-import { useScan } from '../context/ScanContext'
+import { useScan } from '../context/useScan'
 
 export default function ScansPage() {
   const navigate = useNavigate()

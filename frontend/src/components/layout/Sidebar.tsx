@@ -7,7 +7,7 @@ import {
   History,
   CheckCircle2,
 } from 'lucide-react'
-import { useScan } from '../../context/ScanContext'
+import { useScan } from '../../context/useScan'
 
 interface NavItemProps {
   to: string

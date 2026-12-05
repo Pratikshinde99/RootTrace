@@ -3,7 +3,7 @@
  * Shared state management for RootTrace end-to-end scanning and analysis.
  */
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { api, ApiError } from '../api/client'
 import type { ApiScanResponse, ApiScanSummaryOut, ApiScanGraphResponse } from '../api/types'
 import type { Finding, ExposureRoute, ScopeMetrics, MonitoredRepo, GraphNodeData, GraphEdgeData } from '../types'
@@ -22,36 +22,7 @@ import {
   DEMO_GRAPH_NODES,
   DEMO_GRAPH_EDGES,
 } from '../fixtures/demoData'
-
-interface ScanContextValue {
-  // State
-  currentScan: ApiScanResponse | null
-  currentGraph: ApiScanGraphResponse | null
-  scansList: ApiScanSummaryOut[]
-  isLoading: boolean
-  scanStep: string | null
-  scanError: string | null
-  isDemoMode: boolean
-  backendOffline: boolean
-
-  // Computed domain views
-  findings: Finding[]
-  exposureRoutes: ExposureRoute[]
-  scopeMetrics: ScopeMetrics
-  monitoredRepos: MonitoredRepo[]
-  graphNodes: GraphNodeData[]
-  graphEdges: GraphEdgeData[]
-
-  // Actions
-  startRepositoryScan: (url: string, branch?: string) => Promise<boolean>
-  startLockfileScan: (file: File, repoName?: string, branch?: string) => Promise<boolean>
-  selectScan: (scanId: string) => Promise<void>
-  refreshScans: () => Promise<void>
-  setDemoMode: (enabled: boolean) => void
-  clearError: () => void
-}
-
-const ScanContext = createContext<ScanContextValue | undefined>(undefined)
+import { ScanContext, type ScanContextValue } from './scanContextDef'
 
 export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentScan, setCurrentScan] = useState<ApiScanResponse | null>(null)
@@ -63,7 +34,6 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false)
   const [backendOffline, setBackendOffline] = useState<boolean>(false)
 
-  // Fetch scans list on initial load
   const refreshScans = useCallback(async () => {
     try {
       const list = await api.listScans(20)
@@ -87,10 +57,34 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [currentScan])
 
   useEffect(() => {
-    refreshScans()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    let active = true
+    api
+      .listScans(20)
+      .then(async (list) => {
+        if (!active) return
+        setBackendOffline(false)
+        setScansList(list)
+        if (list.length > 0) {
+          const newest = list[0]
+          const fullScan = await api.getScan(newest.scan_id)
+          if (!active) return
+          setCurrentScan(fullScan)
+          try {
+            const graph = await api.getScanGraph(newest.scan_id)
+            if (active) setCurrentGraph(graph)
+          } catch {
+            // ignore graph fetch failure
+          }
+        }
+      })
+      .catch(() => {
+        if (active) setBackendOffline(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
-  // Select a historical scan by ID
   const selectScan = useCallback(async (scanId: string) => {
     setIsLoading(true)
     setScanError(null)
@@ -116,7 +110,6 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [])
 
-  // Start a repository scan
   const startRepositoryScan = useCallback(async (url: string, branch?: string): Promise<boolean> => {
     setIsLoading(true)
     setScanError(null)
@@ -155,7 +148,6 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [refreshScans])
 
-  // Start direct lockfile upload scan
   const startLockfileScan = useCallback(async (file: File, repoName?: string, branch?: string): Promise<boolean> => {
     setIsLoading(true)
     setScanError(null)
@@ -251,12 +243,4 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   return <ScanContext.Provider value={value}>{children}</ScanContext.Provider>
-}
-
-export const useScan = (): ScanContextValue => {
-  const ctx = useContext(ScanContext)
-  if (!ctx) {
-    throw new Error('useScan must be used within a ScanProvider')
-  }
-  return ctx
 }

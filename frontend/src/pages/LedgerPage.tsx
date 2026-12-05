@@ -5,7 +5,7 @@ import FilterFacetBar, { type FilterState } from '../components/ledger/FilterFac
 import FindingTable from '../components/ledger/FindingTable'
 import { EmptyState } from '../components/common/EmptyState'
 import Icon from '../components/common/Icon'
-import { useScan } from '../context/ScanContext'
+import { useScan } from '../context/useScan'
 
 export default function LedgerPage() {
   const navigate = useNavigate()

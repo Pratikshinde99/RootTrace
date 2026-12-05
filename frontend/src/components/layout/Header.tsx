@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { useScan } from '../../context/ScanContext'
+import { useScan } from '../../context/useScan'
 
 export default function Header() {
   const navigate = useNavigate()

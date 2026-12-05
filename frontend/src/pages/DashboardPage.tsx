@@ -4,7 +4,7 @@ import ExposureRoute from '../components/trace/ExposureRoute'
 import { RouteSkeletonCard } from '../components/common/Skeleton'
 import { EmptyState } from '../components/common/EmptyState'
 import RepositoryOnboardingCard from '../components/scan/RepositoryOnboardingCard'
-import { useScan } from '../context/ScanContext'
+import { useScan } from '../context/useScan'
 import { ArrowRight, GitBranch, ShieldAlert, AlertCircle } from 'lucide-react'
 
 export default function DashboardPage() {

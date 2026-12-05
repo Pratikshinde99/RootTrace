@@ -4,7 +4,7 @@ import GraphViewport from '../components/graph/GraphViewport'
 import NodeInspectorRail from '../components/graph/NodeInspectorRail'
 import GraphListFallback from '../components/graph/GraphListFallback'
 import type { GraphNodeData } from '../types'
-import { useScan } from '../context/ScanContext'
+import { useScan } from '../context/useScan'
 import { Download, Maximize2, Minimize2, Search, List, GitBranch, ChevronDown } from 'lucide-react'
 
 export default function GraphPage() {
@@ -20,11 +20,12 @@ export default function GraphPage() {
   const [isDownloadOpen, setIsDownloadOpen] = useState<boolean>(false)
   const downloadRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (nodes.length > 0 && (!selectedNodeId || !nodes.some((n) => n.id === selectedNodeId))) {
-      const vuln = nodes.find((n) => n.vulnerable)
-      setSelectedNodeId(vuln ? vuln.id : nodes[0].id)
+  const effectiveSelectedNodeId = useMemo(() => {
+    if (selectedNodeId && nodes.some((n) => n.id === selectedNodeId)) {
+      return selectedNodeId
     }
+    const vuln = nodes.find((n) => n.vulnerable)
+    return vuln ? vuln.id : nodes[0]?.id || ''
   }, [nodes, selectedNodeId])
 
   useEffect(() => {
@@ -60,8 +61,8 @@ export default function GraphPage() {
   }, [nodes, depthFilter])
 
   const selectedNode = useMemo(() => {
-    return nodes.find((n) => n.id === selectedNodeId) || nodes[0]
-  }, [nodes, selectedNodeId])
+    return nodes.find((n) => n.id === effectiveSelectedNodeId) || nodes[0]
+  }, [nodes, effectiveSelectedNodeId])
 
   const repoName = currentScan?.repository_name
     ? `${currentScan.repository_name}@${currentScan.branch || 'main'}`
@@ -158,7 +159,7 @@ export default function GraphPage() {
           <GraphViewport
             nodes={visibleNodes}
             edges={graphEdges}
-            selectedNodeId={selectedNodeId}
+            selectedNodeId={effectiveSelectedNodeId}
             onSelectNode={(node: GraphNodeData) => setSelectedNodeId(node.id)}
             searchQuery={searchQuery}
           />
@@ -166,7 +167,7 @@ export default function GraphPage() {
           <div className="my-4 flex-1">
             <GraphListFallback
               nodes={visibleNodes}
-              selectedNodeId={selectedNodeId}
+              selectedNodeId={effectiveSelectedNodeId}
               onSelectNode={(node: GraphNodeData) => setSelectedNodeId(node.id)}
             />
           </div>

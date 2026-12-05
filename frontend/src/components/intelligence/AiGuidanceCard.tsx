@@ -22,61 +22,67 @@ export const AiGuidanceCard: React.FC<AiGuidanceCardProps> = ({
   isDemoMode = false,
   className = '',
 }) => {
-  const [guidance, setGuidance] = useState<ApiAiGuidance | null>(null)
-  const [remediationPlan, setRemediationPlan] = useState<ApiRemediationPlan | null>(null)
+  const targetKey = !isDemoMode && findingId ? String(findingId) : ''
+
+  const [guidanceState, setGuidanceState] = useState<{ key: string; data: ApiAiGuidance } | null>(null)
+  const [planState, setPlanState] = useState<{ key: string; data: ApiRemediationPlan } | null>(null)
   const [loading, setLoading] = useState<boolean>(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null)
   const [copied, setCopied] = useState<boolean>(false)
 
+  const guidance = targetKey && guidanceState?.key === targetKey ? guidanceState.data : null
+  const remediationPlan = targetKey && planState?.key === targetKey ? planState.data : null
+  const errorMsg = targetKey && errorState?.key === targetKey ? errorState.msg : null
+
   useEffect(() => {
+    if (!targetKey) return
+
     let active = true
+    api
+      .getRemediationPlan(targetKey)
+      .then((plan) => {
+        if (active) setPlanState({ key: targetKey, data: plan })
+      })
+      .catch(() => {})
 
-    if (findingId && !isDemoMode) {
-      api
-        .getRemediationPlan(findingId)
-        .then((plan) => {
-          if (active) setRemediationPlan(plan)
-        })
-        .catch(() => {})
-
-      api
-        .getAiGuidance(findingId)
-        .then((data) => {
-          if (active) {
-            setGuidance(data)
-            setErrorMsg(null)
-          }
-        })
-        .catch(() => {
-          if (active) setGuidance(null)
-        })
-    } else {
-      setGuidance(null)
-      setRemediationPlan(null)
-    }
+    api
+      .getAiGuidance(targetKey)
+      .then((data) => {
+        if (active) {
+          setGuidanceState({ key: targetKey, data })
+          setErrorState(null)
+        }
+      })
+      .catch(() => {})
 
     return () => {
       active = false
     }
-  }, [findingId, isDemoMode])
+  }, [targetKey])
 
   const handleGenerate = async (forceRefresh: boolean = false) => {
-    if (!findingId || isDemoMode) return
+    if (!targetKey) return
 
     setLoading(true)
-    setErrorMsg(null)
+    setErrorState(null)
 
     try {
-      const result = await api.generateAiGuidance(findingId, forceRefresh)
-      setGuidance(result)
+      const result = await api.generateAiGuidance(targetKey, forceRefresh)
+      setGuidanceState({ key: targetKey, data: result })
       if (result.status === 'ERROR' || result.status === 'UNAVAILABLE') {
-        setErrorMsg(result.message || 'AI Guidance is currently unavailable.')
+        setErrorState({
+          key: targetKey,
+          msg: result.message || 'AI Guidance is currently unavailable.',
+        })
       }
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        setErrorMsg(err.message)
+        setErrorState({ key: targetKey, msg: err.message })
       } else {
-        setErrorMsg('Failed to communicate with RootTrace AI Guidance service.')
+        setErrorState({
+          key: targetKey,
+          msg: 'Failed to communicate with RootTrace AI Guidance service.',
+        })
       }
     } finally {
       setLoading(false)

@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useScan } from '../../context/ScanContext'
+import { useScan } from '../../context/useScan'
 import Icon from '../common/Icon'
 
 export const RepositoryOnboardingCard: React.FC = () => {

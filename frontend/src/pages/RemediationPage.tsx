@@ -7,7 +7,7 @@ import DepthBadge from '../components/badges/DepthBadge'
 import RemediationPanel from '../components/intelligence/RemediationPanel'
 import AiGuidanceCard from '../components/intelligence/AiGuidanceCard'
 import { EmptyState } from '../components/common/EmptyState'
-import { useScan } from '../context/ScanContext'
+import { useScan } from '../context/useScan'
 
 export default function RemediationPage() {
   const navigate = useNavigate()

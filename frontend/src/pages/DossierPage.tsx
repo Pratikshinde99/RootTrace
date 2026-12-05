@@ -9,7 +9,7 @@ import ProvenanceStack from '../components/trace/ProvenanceStack'
 import RiskCalculation from '../components/intelligence/RiskCalculation'
 import RemediationPanel from '../components/intelligence/RemediationPanel'
 import AiGuidanceCard from '../components/intelligence/AiGuidanceCard'
-import { useScan } from '../context/ScanContext'
+import { useScan } from '../context/useScan'
 import { mapEvidenceOutToSourceRecords } from '../api/adapters'
 import {
   DEMO_FINDINGS,
