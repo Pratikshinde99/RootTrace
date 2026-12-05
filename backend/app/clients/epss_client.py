@@ -1,67 +1,186 @@
 """
-clients/epss_client.py
+app/clients/epss_client.py
 
-Responsible ONLY for fetching EPSS (Exploit Prediction Scoring System) scores.
-https://www.first.org/epss/api
+Client for the FIRST.org Exploit Prediction Scoring System (EPSS) API.
+Endpoint: https://api.first.org/data/v1/epss
 
-Phase 5 integration — currently returns 0.0 for every CVE (stub).
-EPSS gives the probability (0–1) that a CVE will be exploited in the wild.
+Features:
+- Queries by specific CVE: GET /epss?cve=CVE-XXXX-YYYY
+- Extracts EPSS probability normalized to float in [0.0, 1.0]
+- Extracts percentile and snapshot date
+- Transient retry with exponential backoff (429, 500, 502, 503, 504)
+- Preserves raw payload and HTTP status for source evidence
 """
 
-from typing import Optional
+import os
+import time
+import httpx
+from typing import Optional, Any
+from pydantic import BaseModel
 from app.utils.logger import get_logger
 from app.utils.constants import EPSS_API_BASE_URL, DEFAULT_HTTP_TIMEOUT
 
 logger = get_logger(__name__)
 
+DEFAULT_MAX_RETRIES = int(os.environ.get("MAX_RETRIES", 3))
+EPSS_TIMEOUT = int(os.environ.get("HTTP_TIMEOUT_SECONDS", DEFAULT_HTTP_TIMEOUT))
+
+
+class EPSSRecord(BaseModel):
+    """Normalized EPSS exploitability probability record."""
+    cve_id: str
+    epss_score: Optional[float] = None       # float in [0.0, 1.0]
+    percentile: Optional[float] = None       # float in [0.0, 1.0]
+    date: Optional[str] = None               # snapshot date
+    raw_payload: Optional[dict[str, Any]] = None
+    http_status: Optional[int] = None
+    evidence_status: str = "RETRIEVED"       # RETRIEVED / NOT_FOUND / ERROR / STALE
+    source_url: str = ""
+    error_state: Optional[str] = None
+
 
 class EPSSClient:
-    """
-    Client for the FIRST.org EPSS API.
+    """Production client for FIRST.org EPSS REST API."""
 
-    Phase 1 Status: STUB — returns 0.0 for all CVEs.
-    Phase 5 TODO   : Implement real HTTP calls using the CVE ID.
-    """
-
-    def __init__(self, timeout: int = DEFAULT_HTTP_TIMEOUT) -> None:
+    def __init__(
+        self,
+        timeout: int = EPSS_TIMEOUT,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+    ) -> None:
         self._base_url = EPSS_API_BASE_URL
         self._timeout = timeout
+        self._max_retries = max_retries
 
-    def get_score(self, cve_id: Optional[str]) -> float:
+    def get_score(self, cve_id: str) -> EPSSRecord:
         """
-        Fetch the EPSS probability score for the given CVE.
+        Query FIRST EPSS API for exploitability probability of a CVE.
 
         Args:
-            cve_id: CVE identifier (e.g. 'CVE-2021-44228').
-                    None if the vulnerability has no CVE assigned yet.
+            cve_id: Canonical CVE identifier (e.g. 'CVE-2021-23337').
 
         Returns:
-            Float in [0.0, 1.0] representing exploit probability.
-
-        Phase 1:
-            Always returns 0.0.
+            EPSSRecord with normalized float probability [0.0, 1.0] and raw payload.
         """
-        if not cve_id:
-            return 0.0
+        cve_id = cve_id.strip().upper()
+        url = f"{self._base_url}?cve={cve_id}"
+        headers = {"User-Agent": "RootTrace-Scanner/0.4.0"}
 
-        # ── Phase 1 stub ──────────────────────────────────────────────────────
-        logger.debug(
-            "EPSS | Returning stub score 0.0 for %s (Phase 5 — not yet integrated).",
-            cve_id,
+        logger.info("EPSS | Querying %s", cve_id)
+
+        attempt = 0
+        backoff_sec = 1.0
+
+        while attempt <= self._max_retries:
+            attempt += 1
+            try:
+                with httpx.Client(timeout=self._timeout) as client:
+                    start_time = time.time()
+                    resp = client.get(url, headers=headers)
+                    elapsed = time.time() - start_time
+
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        logger.info("EPSS | %s retrieved in %.2fs", cve_id, elapsed)
+                        return self._parse_epss_response(cve_id, data, resp.status_code, url)
+
+                    elif resp.status_code == 404:
+                        logger.info("EPSS | %s not found (HTTP 404)", cve_id)
+                        return EPSSRecord(
+                            cve_id=cve_id,
+                            http_status=404,
+                            evidence_status="NOT_FOUND",
+                            source_url=url,
+                        )
+
+                    elif resp.status_code in (429, 500, 502, 503, 504):
+                        logger.warning("EPSS | HTTP %d on attempt %d for %s", resp.status_code, attempt, cve_id)
+                        if attempt <= self._max_retries:
+                            time.sleep(backoff_sec)
+                            backoff_sec *= 2
+                            continue
+                        return EPSSRecord(
+                            cve_id=cve_id,
+                            http_status=resp.status_code,
+                            evidence_status="ERROR",
+                            error_state=f"HTTP_{resp.status_code}",
+                            source_url=url,
+                        )
+
+                    else:
+                        logger.error("EPSS | Permanent error HTTP %d for %s", resp.status_code, cve_id)
+                        return EPSSRecord(
+                            cve_id=cve_id,
+                            http_status=resp.status_code,
+                            evidence_status="ERROR",
+                            error_state=f"HTTP_{resp.status_code}",
+                            source_url=url,
+                        )
+
+            except (httpx.TimeoutException, httpx.RequestError) as exc:
+                logger.warning("EPSS | Network error for %s on attempt %d: %s", cve_id, attempt, exc)
+                if attempt <= self._max_retries:
+                    time.sleep(backoff_sec)
+                    backoff_sec *= 2
+                    continue
+                return EPSSRecord(
+                    cve_id=cve_id,
+                    evidence_status="ERROR",
+                    error_state=f"NETWORK_ERROR: {type(exc).__name__}",
+                    source_url=url,
+                )
+
+        return EPSSRecord(
+            cve_id=cve_id,
+            evidence_status="ERROR",
+            error_state="RETRIES_EXHAUSTED",
+            source_url=url,
         )
-        return 0.0
 
-        # ── Phase 5 implementation template (do NOT delete) ───────────────────
-        # import httpx
-        # try:
-        #     with httpx.Client(timeout=self._timeout) as client:
-        #         resp = client.get(self._base_url, params={"cve": cve_id})
-        #         resp.raise_for_status()
-        #         data = resp.json()
-        #         scores = data.get("data", [])
-        #         if scores:
-        #             return float(scores[0].get("epss", 0.0))
-        #         return 0.0
-        # except Exception as exc:
-        #     logger.error("EPSS | Request failed for %s — %s", cve_id, exc)
-        #     return 0.0
+    def _parse_epss_response(
+        self,
+        cve_id: str,
+        data: dict[str, Any],
+        http_status: int,
+        source_url: str,
+    ) -> EPSSRecord:
+        """Parse raw EPSS JSON payload into normalized floating probability [0.0, 1.0]."""
+        data_list = data.get("data", [])
+        if not data_list:
+            return EPSSRecord(
+                cve_id=cve_id,
+                http_status=http_status,
+                evidence_status="NOT_FOUND",
+                source_url=source_url,
+                raw_payload=data,
+            )
+
+        item = data_list[0]
+        raw_epss = item.get("epss")
+        raw_percentile = item.get("percentile")
+
+        epss_float = None
+        if raw_epss is not None:
+            try:
+                epss_float = float(raw_epss)
+                epss_float = max(0.0, min(1.0, epss_float))
+            except ValueError:
+                epss_float = None
+
+        percentile_float = None
+        if raw_percentile is not None:
+            try:
+                percentile_float = float(raw_percentile)
+                percentile_float = max(0.0, min(1.0, percentile_float))
+            except ValueError:
+                percentile_float = None
+
+        return EPSSRecord(
+            cve_id=item.get("cve") or cve_id,
+            epss_score=epss_float,
+            percentile=percentile_float,
+            date=item.get("date"),
+            raw_payload=data,
+            http_status=http_status,
+            evidence_status="RETRIEVED",
+            source_url=source_url,
+        )

@@ -8,35 +8,76 @@ Run with:
     uvicorn app.main:app --reload
 """
 
+import os
+from contextlib import asynccontextmanager
+from dotenv import load_dotenv
+
+# Load local environment configuration
+load_dotenv()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.vulnerability import router as vulnerability_router
+from app.api.scan import router as scan_router
+from app.api.ai import router as ai_router
+from app.db.session import init_db
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Initialize database tables on application startup."""
+    logger.info("RootTrace | Initializing database tables...")
+    init_db()
+    logger.info("RootTrace | Core Scan Engine online — Phase 3")
+    yield
+
+
 app = FastAPI(
-    title="RootTrace — Vulnerability Intelligence Engine",
+    title="RootTrace — Software Supply Chain Intelligence",
     description=(
-        "Phase 1: Mock package loading → OSV vulnerability scanning → "
-        "Risk scoring → Structured JSON response."
+        "Phase 3: Real package-lock parsing → Directed dependency graph → "
+        "Topological depth d → OSV advisory correlation → Deterministic Risk Priority R(d,v) → "
+        "Policy Gates → SQLite persistence → Evidence-grounded AI Guidance."
     ),
-    version="0.1.0",
+    version="0.3.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
-# ── CORS (allow all origins in development) ───────────────────────────────────
+# ── CORS Configuration ────────────────────────────────────────────────────────
+# Default development origins for Vite frontend; configurable via CORS_ALLOWED_ORIGINS
+DEFAULT_ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+
+def get_allowed_origins() -> list[str]:
+    """Retrieve explicit CORS origins from environment or default allowlist."""
+    raw = os.environ.get("CORS_ALLOWED_ORIGINS", "")
+    if raw.strip():
+        return [orig.strip() for orig in raw.split(",") if orig.strip()]
+    return list(DEFAULT_ALLOWED_ORIGINS)
+
+
+ALLOWED_CORS_ORIGINS = get_allowed_origins()
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "Accept", "X-Requested-With", "Origin"],
 )
 
 # ── Routers ───────────────────────────────────────────────────────────────────
+app.include_router(scan_router)
 app.include_router(vulnerability_router)
+app.include_router(ai_router)
 
 
 @app.get("/", tags=["Root"])
@@ -44,11 +85,11 @@ def root() -> dict:
     """Root health check — confirms the API is running."""
     return {
         "project": "RootTrace",
-        "module": "Vulnerability Intelligence Engine",
-        "phase": 1,
+        "module": "Software Supply Chain Intelligence",
+        "phase": 3,
         "status": "running",
         "docs": "/docs",
     }
 
 
-logger.info("RootTrace | Vulnerability Intelligence Engine starting up — Phase 1")
+logger.info("RootTrace | Software Supply Chain Intelligence starting up — Phase 3")

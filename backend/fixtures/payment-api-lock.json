@@ -1,0 +1,45 @@
+{
+  "name": "payment-api",
+  "version": "1.0.0",
+  "lockfileVersion": 2,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "payment-api",
+      "version": "1.0.0",
+      "dependencies": {
+        "internal-router": "^1.4.0"
+      }
+    },
+    "node_modules/internal-router": {
+      "version": "1.4.0",
+      "resolved": "https://registry.npmjs.org/internal-router/-/internal-router-1.4.0.tgz",
+      "integrity": "sha512-internal-router-hash",
+      "dependencies": {
+        "lodash": "^4.17.15"
+      }
+    },
+    "node_modules/lodash": {
+      "version": "4.17.15",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz",
+      "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg=="
+    }
+  },
+  "dependencies": {
+    "internal-router": {
+      "version": "1.4.0",
+      "resolved": "https://registry.npmjs.org/internal-router/-/internal-router-1.4.0.tgz",
+      "integrity": "sha512-internal-router-hash",
+      "requires": {
+        "lodash": "^4.17.15"
+      },
+      "dependencies": {
+        "lodash": {
+          "version": "4.17.15",
+          "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz",
+          "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg=="
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+.env
+.env.*
+*.env
+local.env
+.venv/
+venv/
+data/roottrace.db*
+__pycache__/
+*.pyc
+.pytest_cache/
