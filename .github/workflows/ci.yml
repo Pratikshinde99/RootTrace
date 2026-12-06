@@ -1,0 +1,70 @@
+name: RootTrace CI
+
+on:
+  push:
+    branches: [main, Pratik_RootTrace]
+  pull_request:
+    branches: [main, Pratik_RootTrace]
+
+jobs:
+  backend-ci:
+    name: Backend Tests & Migrations
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip check
+
+      - name: Verify Alembic migrations on clean SQLite DB
+        env:
+          DATABASE_URL: sqlite:///./ci_migration_check.db
+        run: |
+          alembic upgrade head
+          rm -f ci_migration_check.db
+
+      - name: Run pytest suite
+        env:
+          JWT_SECRET_KEY: ci-test-secret-key-at-least-32-characters
+        run: pytest -q --tb=short
+
+  frontend-ci:
+    name: Frontend Lint, Tests & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint with Oxlint
+        run: npm run lint
+
+      - name: Run Vitest unit & route tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build

@@ -252,3 +252,53 @@ def test_github_oauth_flow_with_emails_endpoint(auth_client: TestClient, monkeyp
     assert me["email"] == "primary.gh@example.com"
     assert me["auth_provider"] == "github"
     assert me["full_name"] == "The Octocat"
+
+
+def test_scans_and_findings_are_isolated_per_user(auth_client: TestClient, monkeypatch):
+    # Register two separate users
+    token_a = auth_client.post(
+        "/api/v1/auth/register",
+        json={"email": "alice@example.com", "password": "Password123!"},
+    ).json()["access_token"]
+    token_b = auth_client.post(
+        "/api/v1/auth/register",
+        json={"email": "bob@example.com", "password": "Password123!"},
+    ).json()["access_token"]
+
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    # Prevent outbound OSV calls during scan test; rely on DETERMINISTIC_FIXTURES for lodash@4.17.15
+    monkeypatch.setattr("app.api.scan._pipeline_service._use_live_osv", False)
+    lockfile_json = (
+        '{"name":"alice-app","version":"1.0.0","lockfileVersion":3,'
+        '"packages":{"":{"dependencies":{"lodash":"4.17.15"}},'
+        '"node_modules/lodash":{"version":"4.17.15"}}}'
+    )
+
+    upload_res = auth_client.post(
+        "/scan",
+        headers=headers_a,
+        files={"file": ("package-lock.json", lockfile_json.encode("utf-8"), "application/json")},
+        data={"repository_name": "alice/private-repo"},
+    )
+    assert upload_res.status_code == 201
+    scan_data = upload_res.json()
+    scan_id = scan_data["scan_id"]
+    assert scan_data["finding_count"] >= 1
+    finding_id = scan_data["findings"][0]["id"]
+
+    # Alice sees her own scan, graph, finding, and remediation plan
+    assert len(auth_client.get("/scans", headers=headers_a).json()) == 1
+    assert auth_client.get(f"/scan/{scan_id}", headers=headers_a).status_code == 200
+    assert auth_client.get(f"/scan/{scan_id}/graph", headers=headers_a).status_code == 200
+    assert auth_client.get(f"/findings/{finding_id}", headers=headers_a).status_code == 200
+    assert auth_client.get(f"/findings/{finding_id}/remediation-plan", headers=headers_a).status_code == 200
+
+    # Bob sees zero scans and gets 404 for Alice's scan, graph, finding, and AI/remediation endpoints
+    assert auth_client.get("/scans", headers=headers_b).json() == []
+    assert auth_client.get(f"/scan/{scan_id}", headers=headers_b).status_code == 404
+    assert auth_client.get(f"/scan/{scan_id}/graph", headers=headers_b).status_code == 404
+    assert auth_client.get(f"/findings/{finding_id}", headers=headers_b).status_code == 404
+    assert auth_client.get(f"/findings/{finding_id}/remediation-plan", headers=headers_b).status_code == 404
+    assert auth_client.post(f"/findings/{finding_id}/ai-guidance", headers=headers_b).status_code == 404

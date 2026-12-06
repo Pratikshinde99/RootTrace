@@ -12,6 +12,8 @@ Security:
 """
 
 import json
+import re
+import tomllib
 from typing import Optional, Any
 from pydantic import BaseModel, Field
 
@@ -336,3 +338,202 @@ def _parse_packages_v2_v3(
                     declared_version_spec=version_spec,
                 )
             )
+
+
+_REQ_PINNED_RE = re.compile(r"^([A-Za-z0-9._-]+)(?:\[[^\]]*\])?\s*==\s*([A-Za-z0-9.+!_-]+)")
+
+
+def _decode_lockfile_bytes(content: str | bytes, max_size_bytes: int, label: str) -> str:
+    content_bytes = content.encode("utf-8") if isinstance(content, str) else content
+    if len(content_bytes) == 0:
+        raise LockfileParseError(f"The provided {label} file is empty.")
+    if len(content_bytes) > max_size_bytes:
+        raise LockfileParseError(
+            f"File size exceeds maximum allowed limit of {max_size_bytes // (1024 * 1024)}MB."
+        )
+    try:
+        return content_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise LockfileParseError(f"File encoding is not valid UTF-8: {exc}")
+
+
+def parse_requirements_txt(
+    content: str | bytes,
+    root_name: str = "python-project",
+    max_size_bytes: int = MAX_LOCKFILE_SIZE_BYTES,
+) -> LockfileParseResult:
+    """
+    Parse pinned Python dependencies from pip requirements.txt (e.g. `requests==2.28.1`).
+    """
+    text = _decode_lockfile_bytes(content, max_size_bytes, "requirements.txt")
+    packages_map: dict[str, ParsedPackage] = {}
+    edges: list[ParsedDependencyEdge] = []
+    direct_names: list[str] = []
+
+    for raw_line in text.splitlines():
+        line = raw_line.split("#", 1)[0].split(";", 1)[0].strip()
+        if not line or line.startswith("-"):
+            continue
+        match = _REQ_PINNED_RE.match(line)
+        if not match:
+            continue
+        pkg_name = match.group(1).strip().lower()
+        version = match.group(2).strip()
+        if not pkg_name or not version:
+            continue
+
+        key = f"{pkg_name}@{version}"
+        if key not in packages_map:
+            packages_map[key] = ParsedPackage(
+                name=pkg_name,
+                version=version,
+                ecosystem="PyPI",
+                is_direct=True,
+            )
+            direct_names.append(pkg_name)
+            edges.append(
+                ParsedDependencyEdge(
+                    parent_name=root_name,
+                    parent_version=None,
+                    child_name=pkg_name,
+                    child_version=version,
+                    declared_version_spec=f"=={version}",
+                )
+            )
+
+    if not packages_map:
+        raise LockfileParseError(
+            "No pinned package versions (e.g. package==1.2.3) found in requirements.txt."
+        )
+
+    return LockfileParseResult(
+        root_name=root_name,
+        lockfile_version=1,
+        packages=list(packages_map.values()),
+        edges=edges,
+        direct_dependency_names=direct_names,
+    )
+
+
+def parse_poetry_lock(
+    content: str | bytes,
+    root_name: str = "poetry-project",
+    max_size_bytes: int = MAX_LOCKFILE_SIZE_BYTES,
+) -> LockfileParseResult:
+    """
+    Parse Python Poetry lockfile (`poetry.lock`) TOML into packages and dependency graph edges.
+    """
+    text = _decode_lockfile_bytes(content, max_size_bytes, "poetry.lock")
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise LockfileParseError(f"Malformed TOML in poetry.lock: {exc}")
+
+    raw_packages = data.get("package")
+    if not isinstance(raw_packages, list) or len(raw_packages) == 0:
+        raise LockfileParseError("poetry.lock contains no [[package]] entries.")
+
+    name_to_version: dict[str, str] = {}
+    parsed_entries: list[tuple[str, str, dict[str, Any]]] = []
+    incoming_children: set[str] = set()
+
+    for entry in raw_packages:
+        if not isinstance(entry, dict):
+            continue
+        raw_name = str(entry.get("name", "")).strip()
+        version = str(entry.get("version", "")).strip()
+        if not raw_name or not version:
+            continue
+        pkg_name = raw_name.lower()
+        name_to_version[pkg_name] = version
+        deps = entry.get("dependencies")
+        dep_dict = deps if isinstance(deps, dict) else {}
+        for dep_name in dep_dict:
+            dep_norm = str(dep_name).strip().lower()
+            if dep_norm and dep_norm != "python":
+                incoming_children.add(dep_norm)
+        parsed_entries.append((pkg_name, version, dep_dict))
+
+    if not parsed_entries:
+        raise LockfileParseError("No valid packages found in poetry.lock.")
+
+    direct_names = [
+        pkg_name for pkg_name, _, _ in parsed_entries if pkg_name not in incoming_children
+    ]
+    if not direct_names:
+        direct_names = [pkg_name for pkg_name, _, _ in parsed_entries]
+    direct_set = set(direct_names)
+
+    packages_map: dict[str, ParsedPackage] = {}
+    edges: list[ParsedDependencyEdge] = []
+
+    for pkg_name, version, dep_dict in parsed_entries:
+        key = f"{pkg_name}@{version}"
+        if key not in packages_map:
+            packages_map[key] = ParsedPackage(
+                name=pkg_name,
+                version=version,
+                ecosystem="PyPI",
+                is_direct=pkg_name in direct_set,
+            )
+
+        if pkg_name in direct_set:
+            edges.append(
+                ParsedDependencyEdge(
+                    parent_name=root_name,
+                    parent_version=None,
+                    child_name=pkg_name,
+                    child_version=version,
+                    declared_version_spec=version,
+                )
+            )
+
+        for dep_raw, dep_spec in dep_dict.items():
+            child_name = str(dep_raw).strip().lower()
+            if not child_name or child_name == "python" or child_name not in name_to_version:
+                continue
+            spec_str = dep_spec.get("version") if isinstance(dep_spec, dict) else str(dep_spec)
+            edges.append(
+                ParsedDependencyEdge(
+                    parent_name=pkg_name,
+                    parent_version=version,
+                    child_name=child_name,
+                    child_version=name_to_version[child_name],
+                    declared_version_spec=str(spec_str) if spec_str else None,
+                )
+            )
+
+    return LockfileParseResult(
+        root_name=root_name,
+        lockfile_version=1,
+        packages=list(packages_map.values()),
+        edges=edges,
+        direct_dependency_names=direct_names,
+    )
+
+
+def parse_dependency_file(
+    content: str | bytes,
+    filename: Optional[str] = None,
+    max_size_bytes: int = MAX_LOCKFILE_SIZE_BYTES,
+) -> LockfileParseResult:
+    """
+    Auto-dispatch parser supporting npm package-lock.json, Python poetry.lock, and requirements.txt.
+    """
+    lower_name = (filename or "").strip().lower()
+    if lower_name.endswith(".json"):
+        return parse_package_lock_json(content, max_size_bytes=max_size_bytes)
+    if lower_name.endswith("poetry.lock") or lower_name.endswith(".lock"):
+        return parse_poetry_lock(content, max_size_bytes=max_size_bytes)
+    if lower_name.endswith(".txt"):
+        return parse_requirements_txt(content, max_size_bytes=max_size_bytes)
+
+    text = _decode_lockfile_bytes(content, max_size_bytes, "dependency lockfile").lstrip()
+    if text.startswith("{"):
+        return parse_package_lock_json(content, max_size_bytes=max_size_bytes)
+    if "[[package]]" in text:
+        return parse_poetry_lock(content, max_size_bytes=max_size_bytes)
+    if _REQ_PINNED_RE.search(text):
+        return parse_requirements_txt(content, max_size_bytes=max_size_bytes)
+
+    return parse_package_lock_json(content, max_size_bytes=max_size_bytes)

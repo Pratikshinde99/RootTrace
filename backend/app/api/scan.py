@@ -108,6 +108,8 @@ def _execute_scan_worker(
     repository_name: Optional[str] = None,
     branch: Optional[str] = None,
     commit_sha: Optional[str] = None,
+    user_id: Optional[int] = None,
+    filename: Optional[str] = None,
 ) -> ScanResponse:
     """
     Executes the synchronous scan pipeline inside a worker thread with a dedicated
@@ -126,6 +128,8 @@ def _execute_scan_worker(
                 repository_name=repository_name,
                 branch=branch,
                 commit_sha=commit_sha,
+                user_id=user_id,
+                filename=filename,
             )
         finally:
             try:
@@ -140,7 +144,20 @@ def _execute_scan_worker(
                 repository_name=repository_name,
                 branch=branch,
                 commit_sha=commit_sha,
+                user_id=user_id,
+                filename=filename,
             )
+
+
+def _get_owned_scan_or_404(db: Session, scan_id: str, current_user: UserModel) -> ScanModel:
+    """Fetch scan by ID, enforcing per-user isolation on user-owned scans."""
+    scan_rec = db.query(ScanModel).filter(ScanModel.id == scan_id).first()
+    if not scan_rec or (scan_rec.user_id is not None and scan_rec.user_id != current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Scan with ID '{scan_id}' not found.",
+        )
+    return scan_rec
 
 
 @router.post(
@@ -205,6 +222,8 @@ async def create_scan(
             repository_name,
             branch,
             commit_sha,
+            _current_user.id,
+            file.filename,
         )
         return scan_response
 
@@ -282,6 +301,7 @@ async def scan_repository(
             repo_name,
             branch,
             None,
+            _current_user.id,
         )
         return scan_response
 
@@ -316,11 +336,12 @@ async def scan_repository(
 def list_scans(
     limit: int = 50,
     db: Session = Depends(get_db),
-    _current_user: UserModel = Depends(require_current_user),
+    current_user: UserModel = Depends(require_current_user),
 ) -> list[ScanSummaryOut]:
     """GET /scans"""
     scans = (
         db.query(ScanModel)
+        .filter(ScanModel.user_id == current_user.id)
         .order_by(ScanModel.created_at.desc())
         .limit(limit)
         .all()
@@ -351,15 +372,10 @@ def list_scans(
 def get_scan(
     scan_id: str,
     db: Session = Depends(get_db),
-    _current_user: UserModel = Depends(require_current_user),
+    current_user: UserModel = Depends(require_current_user),
 ) -> ScanResponse:
     """GET /scan/{scan_id}"""
-    scan_rec = db.query(ScanModel).filter(ScanModel.id == scan_id).first()
-    if not scan_rec:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Scan with ID '{scan_id}' not found.",
-        )
+    scan_rec = _get_owned_scan_or_404(db, scan_id, current_user)
 
     findings_out = [_serialize_finding(f) for f in scan_rec.findings]
 
@@ -387,15 +403,10 @@ def get_scan(
 def get_scan_graph(
     scan_id: str,
     db: Session = Depends(get_db),
-    _current_user: UserModel = Depends(require_current_user),
+    current_user: UserModel = Depends(require_current_user),
 ) -> ScanGraphResponse:
     """GET /scan/{scan_id}/graph"""
-    scan_rec = db.query(ScanModel).filter(ScanModel.id == scan_id).first()
-    if not scan_rec:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Scan with ID '{scan_id}' not found.",
-        )
+    scan_rec = _get_owned_scan_or_404(db, scan_id, current_user)
 
     # 1. Map findings by package name
     findings_by_pkg: dict[str, list[FindingModel]] = {}
@@ -405,6 +416,7 @@ def get_scan_graph(
     # 2. Build root node
     repo_name = scan_rec.repository_name or "root-project"
     root_node_id = f"node-root-{repo_name.replace('/', '-')}"
+    root_ecosystem = scan_rec.packages[0].ecosystem if scan_rec.packages else "npm"
     nodes: list[GraphNodeOut] = [
         GraphNodeOut(
             id=root_node_id,
@@ -412,7 +424,7 @@ def get_scan_graph(
             version=scan_rec.branch or "main",
             depth=0,
             type="root",
-            ecosystem="npm",
+            ecosystem=root_ecosystem,
             vulnerable=False,
             in_active_trail=len(scan_rec.findings) > 0,
         )
@@ -494,11 +506,13 @@ def get_scan_graph(
 def get_finding(
     finding_id: int,
     db: Session = Depends(get_db),
-    _current_user: UserModel = Depends(require_current_user),
+    current_user: UserModel = Depends(require_current_user),
 ) -> FindingOut:
     """GET /findings/{finding_id}"""
     finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()
-    if not finding:
+    if not finding or (
+        finding.scan and finding.scan.user_id is not None and finding.scan.user_id != current_user.id
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Finding with ID '{finding_id}' not found.",

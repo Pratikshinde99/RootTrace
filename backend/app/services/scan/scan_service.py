@@ -21,7 +21,11 @@ from sqlalchemy.orm import Session
 
 from app.models.db import ScanModel, PackageModel, DependencyModel, FindingModel, EvidenceModel
 from app.models.package import Package
-from app.services.parser.lockfile_parser import parse_package_lock_json, LockfileParseResult
+from app.services.parser.lockfile_parser import (
+    parse_dependency_file,
+    parse_package_lock_json,
+    LockfileParseResult,
+)
 from app.services.graph.graph_engine import build_dependency_graph, DependencyGraphResult
 from app.services.vulnerability.fetcher import VulnerabilityFetcher
 from app.services.risk.risk_engine import calculate_roottrace_risk
@@ -89,6 +93,8 @@ class ScanPipelineService:
         branch: Optional[str] = None,
         commit_sha: Optional[str] = None,
         offline_mode: bool = False,
+        user_id: Optional[int] = None,
+        filename: Optional[str] = None,
     ) -> ScanResponse:
         """
         Execute full scan synchronously and persist results.
@@ -110,6 +116,7 @@ class ScanPipelineService:
         # 1. Initialize Scan record in DB
         scan_record = ScanModel(
             id=scan_id,
+            user_id=user_id,
             status="processing",
             repository_name=repository_name,
             branch=branch,
@@ -123,8 +130,8 @@ class ScanPipelineService:
         db.commit()
 
         try:
-            # 2. Parse package-lock.json
-            parse_result: LockfileParseResult = parse_package_lock_json(content)
+            # 2. Parse lockfile / requirements (npm package-lock.json, poetry.lock, or requirements.txt)
+            parse_result: LockfileParseResult = parse_dependency_file(content, filename=filename)
             root_repo = repository_name or parse_result.root_name
 
             # 3. Build directed dependency graph & calculate topological depths

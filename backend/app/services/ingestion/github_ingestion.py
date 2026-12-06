@@ -360,13 +360,16 @@ class GitHubIngestionService:
 
                     # Top-level directory prefix: GitHub archives wrap content in `{repo}-{ref}/`
                     parts = [p for p in name.split("/") if p]
-                    if len(parts) == 2 and parts[1] == "package-lock.json":
-                        lockfile_member = member
-                        break
+                    if len(parts) == 2 and parts[1] in ("package-lock.json", "poetry.lock", "requirements.txt"):
+                        if parts[1] == "package-lock.json":
+                            lockfile_member = member
+                            break
+                        if lockfile_member is None or parts[1] == "poetry.lock":
+                            lockfile_member = member
 
                 if not lockfile_member:
                     raise LockfileNotFoundError(
-                        f"No root-level package-lock.json found in repository '{owner}/{repo}'."
+                        f"No root-level package-lock.json, poetry.lock, or requirements.txt found in repository '{owner}/{repo}'."
                     )
 
                 if lockfile_member.size > MAX_LOCKFILE_SIZE_BYTES:

@@ -91,11 +91,14 @@ export const RepositoryOnboardingCard: React.FC = () => {
       await startRepositoryScan(trimmed, branch.trim() || undefined)
     } else {
       if (!selectedFile) {
-        setValidationError('Please select a package-lock.json file.')
+        setValidationError('Please select a package-lock.json, poetry.lock, or requirements.txt file.')
         return
       }
-      if (!selectedFile.name.endsWith('.json')) {
-        setValidationError('File must be a .json lockfile (e.g. package-lock.json).')
+      const lower = selectedFile.name.toLowerCase()
+      if (!lower.endsWith('.json') && !lower.endsWith('.lock') && !lower.endsWith('.txt')) {
+        setValidationError(
+          'File must be package-lock.json (.json), poetry.lock (.lock), or requirements.txt (.txt).'
+        )
         return
       }
       await startLockfileScan(selectedFile, undefined, branch.trim() || undefined)
@@ -116,7 +119,9 @@ export const RepositoryOnboardingCard: React.FC = () => {
             Scan a Project
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Analyze an npm <code className="font-mono text-slate-700">package-lock.json</code> file or public GitHub repository.
+            Analyze <code className="font-mono text-slate-700">package-lock.json</code>,{' '}
+            <code className="font-mono text-slate-700">poetry.lock</code>,{' '}
+            <code className="font-mono text-slate-700">requirements.txt</code>, or a public GitHub repo.
           </p>
         </div>
 
@@ -209,13 +214,13 @@ export const RepositoryOnboardingCard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <div className="md:col-span-7 flex flex-col gap-1.5">
               <label htmlFor="lockfile-file-input" className="text-xs font-medium text-slate-700">
-                Select <code className="font-mono">package-lock.json</code>
+                Select lockfile (<code className="font-mono">package-lock.json</code>, <code className="font-mono">poetry.lock</code>, <code className="font-mono">requirements.txt</code>)
               </label>
               <input
                 ref={fileInputRef}
                 id="lockfile-file-input"
                 type="file"
-                accept=".json"
+                accept=".json,.lock,.txt"
                 disabled={isLoading}
                 onChange={(e) => {
                   if (e.target.files && e.target.files[0]) {

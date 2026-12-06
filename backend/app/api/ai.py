@@ -28,6 +28,22 @@ router = APIRouter(tags=["AI Guidance"])
 _ai_service = AiGuidanceService()
 
 
+def _get_owned_finding_or_404(
+    db: Session,
+    finding_id: int,
+    current_user: UserModel,
+) -> FindingModel:
+    finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()
+    if not finding or (
+        finding.scan and finding.scan.user_id is not None and finding.scan.user_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Finding with ID '{finding_id}' not found.",
+        )
+    return finding
+
+
 # ── POST /findings/{finding_id}/ai-guidance ──────────────────────────────────
 @router.post(
     "/api/v1/findings/{finding_id}/ai-guidance",
@@ -44,15 +60,10 @@ def request_ai_guidance(
     finding_id: int,
     force_refresh: bool = Query(default=False, description="Bypass cache and force model generation"),
     db: Session = Depends(get_db),
-    _current_user: UserModel = Depends(require_current_user),
+    current_user: UserModel = Depends(require_current_user),
 ) -> AiGuidanceResponse:
     """POST /api/v1/findings/{finding_id}/ai-guidance"""
-    finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()
-    if not finding:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Finding with ID '{finding_id}' not found.",
-        )
+    finding = _get_owned_finding_or_404(db, finding_id, current_user)
 
     logger.info("API | AI guidance requested for finding %d (force_refresh=%s)", finding_id, force_refresh)
     return _ai_service.generate_guidance(finding, db, force_refresh=force_refresh)
@@ -73,15 +84,10 @@ def request_ai_guidance(
 def get_ai_guidance(
     finding_id: int,
     db: Session = Depends(get_db),
-    _current_user: UserModel = Depends(require_current_user),
+    current_user: UserModel = Depends(require_current_user),
 ) -> AiGuidanceResponse:
     """GET /api/v1/findings/{finding_id}/ai-guidance"""
-    finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()
-    if not finding:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Finding with ID '{finding_id}' not found.",
-        )
+    _get_owned_finding_or_404(db, finding_id, current_user)
 
     guidance = _ai_service.get_persisted_guidance(finding_id, db)
     if not guidance:
@@ -107,14 +113,9 @@ def get_ai_guidance(
 def get_remediation_plan(
     finding_id: int,
     db: Session = Depends(get_db),
-    _current_user: UserModel = Depends(require_current_user),
+    current_user: UserModel = Depends(require_current_user),
 ) -> RemediationPlanOut:
     """GET /api/v1/findings/{finding_id}/remediation-plan"""
-    finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()
-    if not finding:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Finding with ID '{finding_id}' not found.",
-        )
+    finding = _get_owned_finding_or_404(db, finding_id, current_user)
 
     return build_deterministic_remediation_plan(finding)

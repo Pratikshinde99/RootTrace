@@ -35,7 +35,17 @@ Where:
 
 ---
 
-## 3. Prerequisites & Local Setup
+## 3. Quick Start (Docker Compose or Local Dev)
+
+### Option A: One-Command Startup with Docker Compose
+```powershell
+cd "c:\Users\asus\OneDrive\Desktop\FYP 27\RootTrace"
+docker compose up --build
+```
+* **Frontend:** [http://localhost:5173](http://localhost:5173) (Nginx SPA serving built React app)
+* **Backend API:** [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health) (runs `alembic upgrade head` automatically + persists SQLite volume)
+
+### Option B: Local Development Servers
 
 * **Python 3.11+** (`python --version`)
 * **Node.js 18+ & npm** (`node -v` and `npm -v`)
@@ -89,8 +99,9 @@ npm run dev
 
 ## 4. Application Workspace & Screen Walkthrough
 
-### 1. Security Overview (`/overview`)
-* **Scan a Project:** Upload an npm `package-lock.json` (v1, v2, or v3) or scan a public HTTPS GitHub repository URL (`https://github.com/owner/repo`), or switch between saved scans.
+### 1. Authentication & Security Overview (`/login`, `/overview`)
+* **Sign In & Sign Up (`/login`):** Clean login/registration supporting **Google OAuth 2.0**, **GitHub OAuth 2.0**, and local email/password JWT accounts (`bcrypt`). Scan history and findings are isolated per user (`scans.user_id`).
+* **Scan a Project:** Upload npm `package-lock.json` (v1, v2, or v3), Python `poetry.lock`, or Python `requirements.txt`, or scan a public HTTPS GitHub repository URL (`https://github.com/owner/repo`), or switch between saved scans.
 * **Dynamic KPI Cards:**
   * **Total Packages** (with direct vs. transitive split)
   * **Vulnerabilities** (exact count + Critical / High / Medium / Low bar)
@@ -123,17 +134,20 @@ npm run dev
 
 ## 5. Testing & Verification
 
-### Backend Tests (143 Tests Collected):
+Automated CI runs in GitHub Actions (`.github/workflows/ci.yml`) on every push and pull request.
+
+### Backend Tests (158 Tests Collected):
 ```powershell
 cd "c:\Users\asus\OneDrive\Desktop\FYP 27\RootTrace\backend"
 .\.venv\Scripts\python.exe -m pytest -v --tb=short
 ```
 
-### Frontend Build & Linter:
+### Frontend Tests, Linter & Build (14 Tests Collected):
 ```powershell
 cd "c:\Users\asus\OneDrive\Desktop\FYP 27\RootTrace\frontend"
-npm run build
 npm run lint
+npm test
+npm run build
 ```
 
 ---

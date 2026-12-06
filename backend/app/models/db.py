@@ -33,6 +33,7 @@ class ScanModel(Base):
     __tablename__ = "scans"
 
     id = Column(String(36), primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     status = Column(String(32), default="pending", nullable=False, index=True)
     repository_name = Column(String(255), nullable=True, default=None)
     branch = Column(String(255), nullable=True, default=None)
@@ -46,6 +47,7 @@ class ScanModel(Base):
     completed_at = Column(DateTime, nullable=True, default=None)
 
     # Relationships
+    user = relationship("UserModel")
     packages = relationship("PackageModel", back_populates="scan", cascade="all, delete-orphan")
     dependencies = relationship("DependencyModel", back_populates="scan", cascade="all, delete-orphan")
     findings = relationship("FindingModel", back_populates="scan", cascade="all, delete-orphan")

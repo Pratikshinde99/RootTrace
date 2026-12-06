@@ -41,7 +41,9 @@ def build_deterministic_remediation_plan(finding: FindingModel) -> RemediationPl
     limitations: list[str] = []
     is_compatibility_verified = False
 
-    # 1. Validation: Must have a valid non-empty fixed version
+    is_pypi = (finding.ecosystem or "npm").strip().lower() == "pypi"
+
+    # 3. Direct dependency (depth == 1)
     if not has_raw_fix:
         strategy = "manual_mitigation_required"
         command = None
@@ -65,7 +67,11 @@ def build_deterministic_remediation_plan(finding: FindingModel) -> RemediationPl
         has_fix = True
         fixed_version = raw_fix.strip()
         strategy = "direct_upgrade"
-        command = f"npm install {pkg}@{fixed_version}"
+        command = (
+            f"pip install {pkg}=={fixed_version}"
+            if is_pypi
+            else f"npm install {pkg}@{fixed_version}"
+        )
         limitations.append(
             f"Suggested fixed version {fixed_version} is derived from authoritative advisory evidence ({', '.join(sorted_sources)})."
         )
@@ -81,7 +87,11 @@ def build_deterministic_remediation_plan(finding: FindingModel) -> RemediationPl
         has_fix = True
         fixed_version = raw_fix.strip()
         strategy = "transitive_override"
-        command = f'npm pkg set overrides.{pkg}="^{fixed_version}" && npm install'
+        command = (
+            f"pip install --upgrade {pkg}=={fixed_version}"
+            if is_pypi
+            else f'npm pkg set overrides.{pkg}="^{fixed_version}" && npm install'
+        )
         path_str = " -> ".join(dep_path) if dep_path else f"unknown-ancestors -> {pkg}"
         limitations.append(
             f"Transitive override forcibly replaces {pkg} across dependency path: {path_str}."
