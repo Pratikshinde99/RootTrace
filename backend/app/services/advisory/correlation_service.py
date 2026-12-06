@@ -15,6 +15,7 @@ Responsibilities:
 """
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional, Any
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
@@ -127,8 +128,9 @@ class AdvisoryCorrelationService:
         findings: list[CorrelatedFinding] = []
         fixtures = offline_fixtures or {}
 
-        # Step 1: Query OSV for each package (or lookup in offline fixtures)
+        # Step 1: Query OSV for each unique package (cache-first, concurrent on misses)
         raw_osv_by_pkg: dict[str, list[dict[str, Any]]] = {}
+        uncached_osv_tasks: dict[str, tuple[str, str, str, str]] = {}
 
         for node in package_nodes:
             pkg_name = node["name"]
@@ -136,30 +138,57 @@ class AdvisoryCorrelationService:
             ecosystem = node.get("ecosystem", "npm")
             pkg_key = f"{pkg_name}@{pkg_version}"
 
+            if pkg_key in raw_osv_by_pkg or pkg_key in uncached_osv_tasks:
+                continue
+
             if pkg_key in fixtures:
-                # Use offline fixture
                 raw_osv_by_pkg[pkg_key] = fixtures[pkg_key]
                 continue
 
-            # Check cache for OSV
             cache_key = f"osv:{ecosystem}:{pkg_name}:{pkg_version}"
-            cached_data, is_stale = self._cache.get("OSV", cache_key)
-
+            cached_data, _ = self._cache.get("OSV", cache_key)
             if cached_data is not None:
                 raw_osv_by_pkg[pkg_key] = cached_data.get("vulns", [])
             else:
+                uncached_osv_tasks[pkg_key] = (pkg_name, pkg_version, ecosystem, cache_key)
+
+        if len(uncached_osv_tasks) == 1:
+            pkg_key, (pkg_name, pkg_version, ecosystem, cache_key) = next(iter(uncached_osv_tasks.items()))
+            try:
+                osv_vulns = self._osv.query(pkg_name, pkg_version, ecosystem)
+                raw_osv_by_pkg[pkg_key] = osv_vulns
+                self._cache.set(
+                    "OSV",
+                    cache_key,
+                    payload={"vulns": osv_vulns},
+                    params={"name": pkg_name, "version": pkg_version, "ecosystem": ecosystem},
+                )
+            except Exception as exc:
+                logger.error("Correlation | OSV query failed for %s: %s", pkg_key, exc)
+                raw_osv_by_pkg[pkg_key] = []
+        elif len(uncached_osv_tasks) > 1:
+            def _fetch_osv(item: tuple[str, tuple[str, str, str, str]]) -> tuple[str, tuple[str, str, str, str], Optional[list[dict[str, Any]]]]:
+                p_key, meta = item
+                p_name, p_ver, eco, _ = meta
                 try:
-                    osv_vulns = self._osv.query(pkg_name, pkg_version, ecosystem)
-                    raw_osv_by_pkg[pkg_key] = osv_vulns
-                    self._cache.set(
-                        "OSV",
-                        cache_key,
-                        payload={"vulns": osv_vulns},
-                        params={"name": pkg_name, "version": pkg_version, "ecosystem": ecosystem},
-                    )
+                    return p_key, meta, self._osv.query(p_name, p_ver, eco)
                 except Exception as exc:
-                    logger.error("Correlation | OSV query failed for %s: %s", pkg_key, exc)
-                    raw_osv_by_pkg[pkg_key] = []
+                    logger.error("Correlation | OSV query failed for %s: %s", p_key, exc)
+                    return p_key, meta, None
+
+            with ThreadPoolExecutor(max_workers=min(4, len(uncached_osv_tasks))) as pool:
+                for p_key, meta, osv_vulns in pool.map(_fetch_osv, uncached_osv_tasks.items()):
+                    if osv_vulns is not None:
+                        p_name, p_ver, eco, c_key = meta
+                        raw_osv_by_pkg[p_key] = osv_vulns
+                        self._cache.set(
+                            "OSV",
+                            c_key,
+                            payload={"vulns": osv_vulns},
+                            params={"name": p_name, "version": p_ver, "ecosystem": eco},
+                        )
+                    else:
+                        raw_osv_by_pkg[p_key] = []
 
         # Step 2: Cluster OSV records per package into Correlated Vulnerabilities
         package_finding_candidates: list[dict[str, Any]] = []
@@ -199,9 +228,40 @@ class AdvisoryCorrelationService:
         epss_cache_map: dict[str, EPSSRecord] = {}
         kev_cache_map: dict[str, KEVRecord] = {}
 
+        # 3a. Batch-aware EPSS enrichment (cache/fixture first, comma-separated batch on misses)
+        uncached_epss_cves: list[str] = []
+        for cve_id in unique_cves_to_enrich:
+            fixture_epss = self._get_epss_from_fixtures(cve_id, fixtures)
+            if fixture_epss is not None:
+                epss_cache_map[cve_id] = fixture_epss
+                continue
+
+            cache_key = f"epss:{cve_id}"
+            cached_data, is_stale = self._cache.get("FIRST_EPSS", cache_key)
+            if cached_data is not None:
+                rec = EPSSRecord(**cached_data)
+                if is_stale:
+                    rec.evidence_status = "STALE"
+                epss_cache_map[cve_id] = rec
+            else:
+                uncached_epss_cves.append(cve_id)
+
+        if len(uncached_epss_cves) > 1 and hasattr(self._epss, "get_scores_batch"):
+            batch_res = self._epss.get_scores_batch(uncached_epss_cves)
+            if isinstance(batch_res, dict) and all(isinstance(v, EPSSRecord) for v in batch_res.values()):
+                for cve_id in uncached_epss_cves:
+                    rec = batch_res.get(cve_id) or self._epss.get_score(cve_id)
+                    if rec.evidence_status in ("RETRIEVED", "NOT_FOUND"):
+                        self._cache.set("FIRST_EPSS", f"epss:{cve_id}", payload=rec.model_dump(), params={"cve": cve_id})
+                    epss_cache_map[cve_id] = rec
+                uncached_epss_cves = []
+
+        for cve_id in uncached_epss_cves:
+            epss_cache_map[cve_id] = self._get_epss_with_cache(cve_id, fixtures)
+
+        # 3b. NVD and KEV enrichment (KEV catalog is cached in-memory after first load)
         for cve_id in unique_cves_to_enrich:
             nvd_cache_map[cve_id] = self._get_nvd_with_cache(cve_id, fixtures)
-            epss_cache_map[cve_id] = self._get_epss_with_cache(cve_id, fixtures)
             kev_cache_map[cve_id] = self._get_kev_with_cache(cve_id, fixtures)
 
         # Step 4: Assemble CorrelatedFinding objects with Multi-Source Evidence & Risk
@@ -471,8 +531,8 @@ class AdvisoryCorrelationService:
             self._cache.set("NVD", cache_key, payload=rec.model_dump(), params={"cveId": cve_id})
         return rec
 
-    def _get_epss_with_cache(self, cve_id: str, fixtures: dict) -> EPSSRecord:
-        """Fetch EPSS record with SQLite caching."""
+    def _get_epss_from_fixtures(self, cve_id: str, fixtures: dict) -> Optional[EPSSRecord]:
+        """Return fixture EPSSRecord if configured for this CVE."""
         for pkg_vulns in fixtures.values():
             for f in pkg_vulns:
                 if f.get("canonical_id") == cve_id and "epss_score" in f:
@@ -483,6 +543,13 @@ class AdvisoryCorrelationService:
                         source_url=f"{EPSS_API_BASE_URL}?cve={cve_id}",
                         raw_payload=f,
                     )
+        return None
+
+    def _get_epss_with_cache(self, cve_id: str, fixtures: dict) -> EPSSRecord:
+        """Fetch EPSS record with SQLite caching."""
+        fixture_rec = self._get_epss_from_fixtures(cve_id, fixtures)
+        if fixture_rec is not None:
+            return fixture_rec
 
         cache_key = f"epss:{cve_id}"
         cached_data, is_stale = self._cache.get("FIRST_EPSS", cache_key)

@@ -15,6 +15,7 @@ Features:
 
 import os
 import time
+import threading
 import httpx
 from typing import Optional, Any
 from pydantic import BaseModel, Field
@@ -65,68 +66,70 @@ class CISAKEVClient:
         self._catalog_cache: Optional[dict[str, dict[str, Any]]] = None
         self._catalog_timestamp: float = 0
         self._catalog_ttl_sec: int = int(os.environ.get("KEV_CACHE_TTL_SECONDS", 86400))
+        self._catalog_lock = threading.Lock()
 
     def load_catalog(self, force_refresh: bool = False) -> tuple[dict[str, dict[str, Any]], Optional[str], Optional[int]]:
         """
-        Download and parse the CISA KEV catalog, caching in-memory for catalog_ttl_sec.
+        Download and parse the CISA KEV catalog safely under lock, caching in-memory for catalog_ttl_sec.
 
         Returns:
             Tuple of (cve_dict, error_state, http_status)
         """
         now = time.time()
-        if (
-            not force_refresh
-            and self._catalog_cache is not None
-            and (now - self._catalog_timestamp) < self._catalog_ttl_sec
-        ):
-            return self._catalog_cache, None, 200
+        with self._catalog_lock:
+            if (
+                not force_refresh
+                and self._catalog_cache is not None
+                and (now - self._catalog_timestamp) < self._catalog_ttl_sec
+            ):
+                return self._catalog_cache, None, 200
 
-        logger.info("CISA_KEV | Fetching catalog from %s", self._catalog_url)
-        headers = {"User-Agent": "RootTrace-Scanner/0.4.0"}
+            logger.info("CISA_KEV | Fetching catalog from %s", self._catalog_url)
+            headers = {"User-Agent": "RootTrace-Scanner/0.4.0"}
 
-        attempt = 0
-        backoff_sec = 1.0
+            attempt = 0
+            backoff_sec = 1.0
 
-        while attempt <= self._max_retries:
-            attempt += 1
-            try:
-                with httpx.Client(timeout=self._timeout) as client:
-                    resp = client.get(self._catalog_url, headers=headers)
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        vulns = data.get("vulnerabilities", [])
-                        cve_map: dict[str, dict[str, Any]] = {}
-                        for v in vulns:
-                            cid = v.get("cveID", "").strip().upper()
-                            if cid:
-                                cve_map[cid] = v
+            while attempt <= self._max_retries:
+                attempt += 1
+                try:
+                    with httpx.Client(timeout=self._timeout) as client:
+                        resp = client.get(self._catalog_url, headers=headers)
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            vulns = data.get("vulnerabilities", [])
+                            cve_map: dict[str, dict[str, Any]] = {}
+                            for v in vulns:
+                                cid = v.get("cveID", "").strip().upper()
+                                if cid:
+                                    cve_map[cid] = v
 
-                        self._catalog_cache = cve_map
-                        self._catalog_timestamp = now
-                        logger.info("CISA_KEV | Loaded %d catalog items", len(cve_map))
-                        return cve_map, None, 200
+                            self._catalog_cache = cve_map
+                            self._catalog_timestamp = time.time()
+                            logger.info("CISA_KEV | Loaded %d catalog items", len(cve_map))
+                            return cve_map, None, 200
 
-                    elif resp.status_code in (429, 500, 502, 503, 504):
-                        logger.warning("CISA_KEV | HTTP %d on attempt %d", resp.status_code, attempt)
-                        if attempt <= self._max_retries:
-                            time.sleep(backoff_sec)
-                            backoff_sec *= 2
-                            continue
-                        return {}, f"HTTP_{resp.status_code}", resp.status_code
+                        elif resp.status_code in (429, 500, 502, 503, 504):
+                            logger.warning("CISA_KEV | HTTP %d on attempt %d", resp.status_code, attempt)
+                            if attempt <= self._max_retries:
+                                time.sleep(backoff_sec)
+                                backoff_sec *= 2
+                                continue
+                            return {}, f"HTTP_{resp.status_code}", resp.status_code
 
-                    else:
-                        logger.error("CISA_KEV | Permanent error HTTP %d", resp.status_code)
-                        return {}, f"HTTP_{resp.status_code}", resp.status_code
+                        else:
+                            logger.error("CISA_KEV | Permanent error HTTP %d", resp.status_code)
+                            return {}, f"HTTP_{resp.status_code}", resp.status_code
 
-            except (httpx.TimeoutException, httpx.RequestError) as exc:
-                logger.warning("CISA_KEV | Network error on attempt %d: %s", attempt, exc)
-                if attempt <= self._max_retries:
-                    time.sleep(backoff_sec)
-                    backoff_sec *= 2
-                    continue
-                return {}, f"NETWORK_ERROR: {type(exc).__name__}", None
+                except (httpx.TimeoutException, httpx.RequestError) as exc:
+                    logger.warning("CISA_KEV | Network error on attempt %d: %s", attempt, exc)
+                    if attempt <= self._max_retries:
+                        time.sleep(backoff_sec)
+                        backoff_sec *= 2
+                        continue
+                    return {}, f"NETWORK_ERROR: {type(exc).__name__}", None
 
-        return {}, "RETRIES_EXHAUSTED", None
+            return {}, "RETRIES_EXHAUSTED", None
 
     def check_cve(self, cve_id: str) -> KEVRecord:
         """

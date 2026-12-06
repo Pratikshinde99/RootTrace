@@ -5,40 +5,47 @@ Verification tests for Task 2.2 — Non-Blocking Scan Execution & Concurrency.
 Tests:
 - API endpoints (e.g. /health, /) remain responsive while a scan pipeline is running.
 - Concurrent scan requests execute safely in worker threads without event-loop starvation.
-- Database sessions operate safely without cross-thread contamination.
+- Database sessions operate safely across isolated connections without cross-thread contamination.
 """
 
 import time
 import json
+import sqlite3
 import pytest
 from concurrent.futures import ThreadPoolExecutor
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.db.session import Base, get_db
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-
-# In-memory test engine for isolated concurrency test
-TEST_DB_URL = "sqlite:///:memory:"
-test_engine = create_engine(
-    TEST_DB_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
-
-
-@pytest.fixture(autouse=True)
-def setup_test_db():
-    Base.metadata.create_all(bind=test_engine)
-    yield
-    Base.metadata.drop_all(bind=test_engine)
 
 
 @pytest.fixture
-def client():
+def client(tmp_path):
+    """Use a WAL-enabled file-backed SQLite DB so concurrent threads use independent connections."""
+    db_path = tmp_path / "concurrency_test.db"
+    test_engine = create_engine(
+        f"sqlite:///{db_path}",
+        connect_args={"check_same_thread": False},
+        future=True,
+    )
+
+    @event.listens_for(test_engine, "connect")
+    def _set_sqlite_pragmas(dbapi_connection, _connection_record):
+        if isinstance(dbapi_connection, sqlite3.Connection):
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA busy_timeout=10000")
+                cursor.execute("PRAGMA synchronous=NORMAL")
+            finally:
+                cursor.close()
+
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine, future=True)
+    Base.metadata.create_all(bind=test_engine)
+
     def override_get_db():
         session = TestingSessionLocal()
         try:
@@ -47,8 +54,11 @@ def client():
             session.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    yield TestClient(app)
+    with TestClient(app) as tc:
+        yield tc
     app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=test_engine)
+    test_engine.dispose()
 
 
 SAMPLE_LOCKFILE = json.dumps({
@@ -82,11 +92,10 @@ class TestNonBlockingScanConcurrency:
         """Confirm /health returns immediately even while a scan is simulating heavy workload."""
         from app.api import scan as scan_module
 
-        # Simulate heavy computation/advisory query inside the pipeline service
         original_execute = scan_module._pipeline_service.execute_scan
 
         def slow_execute(*args, **kwargs):
-            time.sleep(1.0)  # Simulates 1s blocking pipeline work
+            time.sleep(1.0)
             return original_execute(*args, **kwargs)
 
         monkeypatch.setattr(scan_module._pipeline_service, "execute_scan", slow_execute)
@@ -98,7 +107,6 @@ class TestNonBlockingScanConcurrency:
             )
 
         def check_health():
-            # Small delay so the scan starts first
             time.sleep(0.2)
             start_t = time.perf_counter()
             resp = client.get("/health")
@@ -114,7 +122,6 @@ class TestNonBlockingScanConcurrency:
 
         assert health_resp.status_code == 200
         assert health_resp.json()["status"] == "ok"
-        # Health check should respond well under the 1.0s pipeline sleep duration
         assert health_duration < 0.8, f"Health check took too long: {health_duration:.2f}s"
         assert scan_resp.status_code == 201
 
@@ -136,4 +143,3 @@ class TestNonBlockingScanConcurrency:
             data = resp.json()
             assert data["status"] == "completed"
             assert data["package_count"] >= 1
-

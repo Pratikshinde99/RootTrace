@@ -1,0 +1,98 @@
+import { describe, it, expect } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import App from './App'
+import { ScanContext, type ScanContextValue } from './context/scanContextDef'
+import {
+  DEMO_FINDINGS,
+  DEMO_EXPOSURE_ROUTES,
+  DEMO_SCOPE_METRICS,
+  DEMO_GRAPH_NODES,
+  DEMO_GRAPH_EDGES,
+} from './fixtures/demoData'
+
+const baseContext: ScanContextValue = {
+  currentScan: null,
+  currentGraph: null,
+  scansList: [],
+  isLoading: false,
+  scanStep: null,
+  scanError: null,
+  isDemoMode: true,
+  backendOffline: false,
+  findings: DEMO_FINDINGS,
+  exposureRoutes: DEMO_EXPOSURE_ROUTES,
+  scopeMetrics: DEMO_SCOPE_METRICS,
+  monitoredRepos: [],
+  graphNodes: DEMO_GRAPH_NODES,
+  graphEdges: DEMO_GRAPH_EDGES,
+  startRepositoryScan: async () => true,
+  startLockfileScan: async () => true,
+  selectScan: async () => {},
+  refreshScans: async () => {},
+  setDemoMode: () => {},
+  clearError: () => {},
+}
+
+function renderRoute(initialEntry: string) {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <ScanContext.Provider value={baseContext}>
+        <App />
+      </ScanContext.Provider>
+    </MemoryRouter>
+  )
+}
+
+describe('RootTrace Workspace Routes (E2E Smoke)', () => {
+  it('renders /overview with Workspace nav and New Scan button', async () => {
+    renderRoute('/overview')
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Security Overview' })).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: /new scan/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /ai remediation/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /scans & policy/i })).toBeInTheDocument()
+  })
+
+  it('renders /findings table and Dossier links', async () => {
+    renderRoute('/findings')
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Vulnerabilities' })).toBeInTheDocument()
+    })
+    expect(screen.getByText('CVE-2021-23337')).toBeInTheDocument()
+  })
+
+  it('renders /graph visual canvas and inspector', async () => {
+    renderRoute('/graph')
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dependency Graph' })).toBeInTheDocument()
+    })
+    expect(screen.getByText(/12 packages mapped/i)).toBeInTheDocument()
+  })
+
+  it('renders /remediation workbench', async () => {
+    renderRoute('/remediation')
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: /ai remediation/i })).toBeInTheDocument()
+    })
+    expect(screen.getByText('Recommended Fix')).toBeInTheDocument()
+  })
+
+  it('renders /scans policy gates and scan history', async () => {
+    renderRoute('/scans')
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /scans & policy gates/i })).toBeInTheDocument()
+    })
+    expect(screen.getByText(/saved scan history/i)).toBeInTheDocument()
+  })
+
+  it('renders /findings/:id dossier with trace rail and risk breakdown', async () => {
+    renderRoute('/findings/cve-2021-23337')
+    await waitFor(() => {
+      expect(screen.getByText('How It Enters Your Project')).toBeInTheDocument()
+    })
+    expect(screen.getByText('Risk Score Breakdown')).toBeInTheDocument()
+    expect(screen.getByText('Verified Advisory Sources')).toBeInTheDocument()
+  })
+})
