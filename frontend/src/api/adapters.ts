@@ -93,12 +93,19 @@ export function mapFindingOutToFinding(
   const riskPriority = toRiskPriority(f.priority)
 
   const fixedVersion = f.fixed_version || ''
+  const isPyPi = (f.ecosystem || '').trim().toLowerCase() === 'pypi'
   const remediationAdvice = f.fixed_version
     ? `Upgrade ${f.package_name} to version ${f.fixed_version} or higher to remediate ${f.canonical_id}.`
     : `No official fix currently published for ${f.canonical_id}. Monitor upstream releases or isolate component.`
   const remediationCommand = f.fixed_version
-    ? `npm install ${f.package_name}@${f.fixed_version}`
-    : `npm audit fix`
+    ? isPyPi
+      ? f.depth > 1
+        ? `pip install --upgrade ${f.package_name}==${f.fixed_version}`
+        : `pip install ${f.package_name}==${f.fixed_version}`
+      : `npm install ${f.package_name}@${f.fixed_version}`
+    : isPyPi
+    ? 'pip list --outdated'
+    : 'npm audit fix'
 
   return {
     id: String(f.id ?? f.canonical_id),
@@ -123,7 +130,7 @@ export function mapFindingOutToFinding(
     repository: repoName,
     branch: branchName,
     commitSha,
-    manifestPath: 'package-lock.json',
+    manifestPath: isPyPi ? 'requirements.txt / poetry.lock' : 'package-lock.json',
     propagationPath: pathSteps,
     description: f.description || 'No description provided by upstream advisory feeds.',
     remediationAdvice,
@@ -137,27 +144,34 @@ export function mapFindingsToExposureRoutes(findings: Finding[]): ExposureRoute[
   // Sort findings by priority / risk score descending
   const sorted = [...findings].sort((a, b) => b.riskScore - a.riskScore)
 
-  return sorted.slice(0, 5).map((f) => ({
-    id: `route-${f.id}`,
-    findingId: f.id,
-    cveId: f.cveId,
-    repository: f.repository,
-    branch: f.branch,
-    commitSha: f.commitSha,
-    packageName: f.packageName,
-    installedVersion: f.installedVersion,
-    fixedVersion: f.fixedVersion,
-    depth: f.depth,
-    cvssScore: f.cvssScore,
-    cvssSeverity: f.cvssSeverity,
-    isKev: f.isKev,
-    riskScore: f.riskScore,
-    riskPriority: f.riskPriority,
-    summary: f.description.slice(0, 160) + (f.description.length > 160 ? '...' : ''),
-    path: f.propagationPath,
-    remediationTarget: f.fixedVersion ? `${f.packageName}@${f.fixedVersion}` : 'No fix yet',
-    breakingChangesText: f.depth > 1 ? 'Transitive dependency override recommended.' : 'Direct update compatible.',
-  }))
+  return sorted.slice(0, 5).map((f) => {
+    const cleanDesc = f.description
+      .replace(/^#+\s*/gm, '')
+      .replace(/[*_`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    return {
+      id: `route-${f.id}`,
+      findingId: f.id,
+      cveId: f.cveId,
+      repository: f.repository,
+      branch: f.branch,
+      commitSha: f.commitSha,
+      packageName: f.packageName,
+      installedVersion: f.installedVersion,
+      fixedVersion: f.fixedVersion,
+      depth: f.depth,
+      cvssScore: f.cvssScore,
+      cvssSeverity: f.cvssSeverity,
+      isKev: f.isKev,
+      riskScore: f.riskScore,
+      riskPriority: f.riskPriority,
+      summary: cleanDesc.slice(0, 160) + (cleanDesc.length > 160 ? '...' : ''),
+      path: f.propagationPath,
+      remediationTarget: f.fixedVersion ? `${f.packageName}@${f.fixedVersion}` : 'No fix yet',
+      breakingChangesText: f.depth > 1 ? 'Transitive dependency override recommended.' : 'Direct update compatible.',
+    }
+  })
 }
 
 export function mapScanToScopeMetrics(
@@ -226,7 +240,7 @@ export function mapScanToMonitoredRepo(scan: ApiScanResponse): MonitoredRepo {
 }
 
 export function mapGraphResponseToNodes(graph: ApiScanGraphResponse): GraphNodeData[] {
-  // Compute positions dynamically by depth column
+  // Compute positions dynamically by depth column, placing vulnerable nodes first
   const depthColumns: Record<number, ApiScanGraphResponse['nodes']> = {}
   for (const node of graph.nodes) {
     const d = node.depth
@@ -234,20 +248,43 @@ export function mapGraphResponseToNodes(graph: ApiScanGraphResponse): GraphNodeD
     depthColumns[d].push(node)
   }
 
-  const result: GraphNodeData[] = []
-  const xOffsetByDepth: Record<number, number> = {
-    0: 20,
-    1: 290,
-    2: 560,
-    3: 830,
+  for (const col of Object.values(depthColumns)) {
+    col.sort((a, b) => Number(b.vulnerable) - Number(a.vulnerable))
   }
 
-  for (const [depthStr, colNodes] of Object.entries(depthColumns)) {
-    const d = parseInt(depthStr, 10)
-    const x = xOffsetByDepth[d] ?? (20 + d * 270)
+  const rowSpacing = 122
+  const colSpacing = 270
+  const maxRowsPerSubcol = 5
+
+  // Calculate visual rows/cols per depth so wide fan-outs (e.g. 10 direct deps) wrap neatly
+  const depthCoords: Array<{ d: number; colNodes: ApiScanGraphResponse['nodes']; startX: number; rows: number; subcols: number }> = []
+  let cursorX = 24
+  const sortedDepths = Object.keys(depthColumns)
+    .map((s) => parseInt(s, 10))
+    .sort((a, b) => a - b)
+
+  for (const d of sortedDepths) {
+    const colNodes = depthColumns[d]
+    const subcols = colNodes.length > maxRowsPerSubcol ? Math.ceil(colNodes.length / maxRowsPerSubcol) : 1
+    const rows = Math.ceil(colNodes.length / subcols)
+    depthCoords.push({ d, colNodes, startX: cursorX, rows, subcols })
+    cursorX += subcols * colSpacing
+  }
+
+  const maxRows = Math.max(1, ...depthCoords.map((c) => c.rows))
+  const totalHeight = maxRows * rowSpacing
+
+  const result: GraphNodeData[] = []
+
+  for (const { colNodes, startX, rows } of depthCoords) {
+    const colHeight = rows * rowSpacing
+    const startY = 24 + Math.max(0, (totalHeight - colHeight) / 2)
 
     colNodes.forEach((node, idx) => {
-      const y = 30 + idx * 115
+      const subCol = Math.floor(idx / rows)
+      const rowIdx = idx % rows
+      const x = Math.round(startX + subCol * colSpacing)
+      const y = Math.round(startY + rowIdx * rowSpacing)
 
       result.push({
         id: node.id,

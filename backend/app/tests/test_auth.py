@@ -13,10 +13,12 @@ from sqlalchemy.orm import sessionmaker
 
 from app.db.session import Base, get_db
 from app.main import app
+from app.services.auth.rate_limiter import clear_rate_limit_state
 
 
 @pytest.fixture()
 def auth_client(tmp_path, monkeypatch):
+    clear_rate_limit_state()
     db_file = tmp_path / "test_auth.db"
     engine = create_engine(
         f"sqlite:///{db_file}",
@@ -302,3 +304,28 @@ def test_scans_and_findings_are_isolated_per_user(auth_client: TestClient, monke
     assert auth_client.get(f"/findings/{finding_id}", headers=headers_b).status_code == 404
     assert auth_client.get(f"/findings/{finding_id}/remediation-plan", headers=headers_b).status_code == 404
     assert auth_client.post(f"/findings/{finding_id}/ai-guidance", headers=headers_b).status_code == 404
+
+
+def test_security_headers_and_auth_rate_limiting(auth_client: TestClient):
+    health = auth_client.get("/health")
+    assert health.status_code == 200
+    assert health.headers.get("x-content-type-options") == "nosniff"
+    assert health.headers.get("x-frame-options") == "DENY"
+    assert health.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+
+    auth_resp = auth_client.get("/api/v1/auth/providers")
+    assert auth_resp.headers.get("cache-control") == "no-store"
+
+    for i in range(20):
+        resp = auth_client.post(
+            "/api/v1/auth/login",
+            json={"email": "nobody@example.com", "password": f"wrong-{i}"},
+        )
+        assert resp.status_code == 401
+
+    throttled = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "nobody@example.com", "password": "wrong-overflow"},
+    )
+    assert throttled.status_code == 429
+    assert throttled.headers.get("retry-after") == "60"

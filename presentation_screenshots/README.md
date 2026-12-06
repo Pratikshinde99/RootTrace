@@ -2,7 +2,15 @@
 
 This folder contains UI screenshots and talking points organized for your Project Review PowerPoint presentation.
 
-> **Note:** After the Phase 3 clean light enterprise UI redesign, re-capture updated screenshots of `/overview`, `/findings`, `/graph`, `/remediation`, `/scans`, and `/findings/:id` to match the current UI.
+> **Updated V2 UI Screenshots (`v2_ui/`):** Captured live against a real scan of `Pratikshinde99/StudyPortal_IT` (`requirements.txt`, `10` PyPI packages, `18` findings):
+> - `v2_ui/01_Login_And_Signup.png` — Split Authentication Screen (Google OAuth, GitHub OAuth, Email/Password)
+> - `v2_ui/02_Security_Overview.png` — Security Overview & Dynamic KPIs
+> - `v2_ui/03_Vulnerabilities_Ledger.png` — Filterable Vulnerabilities Table (CSV / SARIF export)
+> - `v2_ui/04_Dependency_Graph.png` — Interactive Dependency Topology Graph (`Fit` auto-scale + Node Inspector)
+> - `v2_ui/05_AI_Remediation_Workbench.png` — Prioritized Fix Queue (`pip` / `npm`) & Gemini Guidance
+> - `v2_ui/06_Scans_And_Policy_Gates.png` — CI/CD Policy Gates & Saved Scan History
+> - `v2_ui/07_Finding_Dossier_Telemetry.png` — Deep Finding Dossier (`R(d,v)` Proof + Evidence Stack)
+> - `v2_ui/08_Privacy_Policy.png` — Public Privacy Policy Page (`/privacy`)
 
 ---
 

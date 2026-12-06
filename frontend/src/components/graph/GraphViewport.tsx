@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useRef, useEffect } from 'react'
 import type { GraphNodeData, GraphEdgeData } from '../../types'
 import GraphNode from './GraphNode'
 import GraphPath from './GraphPath'
@@ -19,11 +19,28 @@ export const GraphViewport: React.FC<GraphViewportProps> = ({
   onSelectNode,
   searchQuery,
 }) => {
-  const [zoomLevel, setZoomLevel] = useState<number>(1)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: 820,
+    height: 620,
+  })
+  const [manualZoom, setManualZoom] = useState<number | null>(null)
 
-  const handleZoomIn = () => setZoomLevel((z) => Math.min(1.5, z + 0.1))
-  const handleZoomOut = () => setZoomLevel((z) => Math.max(0.7, z - 0.1))
-  const handleResetZoom = () => setZoomLevel(1)
+  useEffect(() => {
+    const el = viewportRef.current
+    if (!el) return
+    const updateSize = () => {
+      setContainerSize({
+        width: el.clientWidth || 820,
+        height: el.clientHeight || 620,
+      })
+    }
+    updateSize()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   // Map for rapid coordinate lookup
   const nodeMap = useMemo(() => {
@@ -71,19 +88,32 @@ export const GraphViewport: React.FC<GraphViewportProps> = ({
           .map((n) => n.id)
   )
 
-  // Calculate container bounds dynamically for deep trees (d >= 4)
+  // Calculate tight graph content bounds dynamically
   const maxNodeY = useMemo(() => {
     const maxY = nodes.reduce((max, n) => Math.max(max, n.y), 0)
-    return Math.max(620, maxY + 150)
+    return Math.max(360, maxY + 145)
   }, [nodes])
 
   const maxNodeX = useMemo(() => {
-    const maxX = nodes.reduce((max, n) => Math.max(max, n.x), 0)
-    return Math.max(1100, maxX + 280)
+    const maxX = nodes.reduce((max, n) => Math.max(max, n.x + (n.vulnerable ? 245 : 210)), 0)
+    return Math.max(540, maxX + 36)
   }, [nodes])
 
+  const fitScale = useMemo(() => {
+    const availW = Math.max(320, containerSize.width - 24)
+    const availH = Math.max(320, containerSize.height - 24)
+    const scaleW = availW / maxNodeX
+    const scaleH = availH / maxNodeY
+    return Math.max(0.35, Math.min(1, Math.min(scaleW, scaleH)))
+  }, [containerSize.width, containerSize.height, maxNodeX, maxNodeY])
+
+  const zoomLevel = manualZoom ?? fitScale
+  const handleZoomIn = () => setManualZoom((z) => Math.min(1.5, (z ?? fitScale) + 0.1))
+  const handleZoomOut = () => setManualZoom((z) => Math.max(0.35, (z ?? fitScale) - 0.1))
+  const handleFitZoom = () => setManualZoom(null)
+
   return (
-    <div className="relative w-full flex-1 flex flex-col min-h-[660px]">
+    <div className="relative w-full h-[580px] flex flex-col">
       {/* Zoom / Viewport Controls Toolbar */}
       <div className="absolute top-2 right-2 z-30 flex items-center gap-1 bg-surface-container-lowest/95 backdrop-blur-sm p-1 rounded-lg shadow-sm border border-surface-container-high/60">
         <button
@@ -103,27 +133,34 @@ export const GraphViewport: React.FC<GraphViewportProps> = ({
           <Icon name="remove" size={16} aria-hidden="true" />
         </button>
         <button
-          onClick={handleResetZoom}
-          aria-label="Reset Zoom"
-          title="Reset Zoom (100%)"
-          className="px-1.5 h-7 flex items-center justify-center rounded hover:bg-surface-container text-secondary hover:text-on-surface font-code-inline text-[11px] transition-colors focus-visible:ring-1 focus-visible:ring-primary outline-none cursor-pointer"
+          onClick={handleFitZoom}
+          aria-label="Fit Graph"
+          title="Fit Graph to Screen"
+          className="px-2 h-7 flex items-center justify-center rounded hover:bg-surface-container text-secondary hover:text-on-surface font-code-inline text-[11px] transition-colors focus-visible:ring-1 focus-visible:ring-primary outline-none cursor-pointer"
         >
-          {Math.round(zoomLevel * 100)}%
+          Fit ({Math.round(zoomLevel * 100)}%)
         </button>
       </div>
 
       {/* Scrollable Container */}
-      <div className="relative w-full flex-1 overflow-x-auto overflow-y-auto py-space-md custom-scrollbar">
+      <div ref={viewportRef} className="relative w-full flex-1 overflow-auto py-space-md custom-scrollbar">
         <div
           style={{
-            transform: `scale(${zoomLevel})`,
-            transformOrigin: 'top left',
-            transition: 'transform 0.15s ease-out',
-            height: `${maxNodeY}px`,
-            width: `${maxNodeX}px`,
+            width: `${Math.round(maxNodeX * zoomLevel)}px`,
+            height: `${Math.round(maxNodeY * zoomLevel)}px`,
           }}
-          className="pr-12 relative"
+          className="relative"
         >
+          <div
+            style={{
+              transform: `scale(${zoomLevel})`,
+              transformOrigin: 'top left',
+              transition: 'transform 0.15s ease-out',
+              height: `${maxNodeY}px`,
+              width: `${maxNodeX}px`,
+            }}
+            className="relative"
+          >
           {/* SVG Connector Splines */}
           <svg
             className="absolute inset-0 w-full h-full pointer-events-none z-0"
@@ -201,6 +238,7 @@ export const GraphViewport: React.FC<GraphViewportProps> = ({
               </div>
             )
           })}
+          </div>
         </div>
       </div>
     </div>

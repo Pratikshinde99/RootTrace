@@ -40,6 +40,7 @@ from app.services.auth.auth_service import (
     upsert_oauth_user,
     verify_oauth_state,
 )
+from app.services.auth.rate_limiter import enforce_rate_limit
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -81,7 +82,12 @@ def _callback_url(request: Request, provider: str) -> str:
 # ── Local Email/Password Auth ────────────────────────────────────────────────
 @router.post("/api/v1/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED, include_in_schema=False)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthResponse:
+def register(
+    request: Request,
+    payload: RegisterRequest,
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    enforce_rate_limit(request, scope="register", max_attempts=20, window_seconds=60)
     user = register_local_user(
         db=db,
         email=payload.email,
@@ -94,7 +100,12 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthRes
 
 @router.post("/api/v1/auth/login", response_model=AuthResponse)
 @router.post("/auth/login", response_model=AuthResponse, include_in_schema=False)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
+def login(
+    request: Request,
+    payload: LoginRequest,
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    enforce_rate_limit(request, scope="login", max_attempts=20, window_seconds=60)
     user = authenticate_local_user(db=db, email=payload.email, password=payload.password)
     token = create_access_token(user)
     return AuthResponse(access_token=token, user=_to_user_out(user))
