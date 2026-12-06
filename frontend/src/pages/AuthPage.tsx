@@ -7,9 +7,7 @@ import React, { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ShieldCheck,
-  GitBranch,
-  Layers,
-  Sparkles,
+  CheckCircle2,
   Mail,
   Lock,
   User,
@@ -129,83 +127,64 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 sm:p-6 lg:p-10">
       <div className="w-full max-w-5xl rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-        {/* Left Architectural Identity Panel */}
-        <aside className="lg:col-span-5 bg-[#0F172A] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-15"
-            style={{
-              backgroundImage:
-                'radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.5) 1px, transparent 0)',
-              backgroundSize: '22px 22px',
-            }}
-          />
-
-          <div className="relative z-10 space-y-8">
+        {/* Left Intro Panel */}
+        <aside className="lg:col-span-5 bg-[#0F172A] text-white p-8 sm:p-10 flex flex-col justify-between">
+          <div className="space-y-8">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB] shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB]">
                 <ShieldCheck className="h-5 w-5 text-white" />
               </div>
               <div>
                 <div className="text-base font-bold tracking-tight text-white">RootTrace</div>
-                <div className="text-xs text-slate-400">Supply Chain Security</div>
+                <div className="text-xs text-slate-400">Dependency Security Scanner</div>
               </div>
             </div>
 
             <div className="space-y-3">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
-                Trace every dependency to its root fix.
+                Find and fix risky packages fast.
               </h1>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Correlate lockfile dependencies with authoritative advisories and inspect exact
-                remediation paths in one clean workspace.
+                Check your project dependencies for known security issues and get clear upgrade steps
+                before shipping.
               </p>
             </div>
 
-            <div className="space-y-5 pt-2">
-              <div className="flex items-start gap-3.5">
-                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 border border-slate-700 text-blue-400">
-                  <Layers className="h-4 w-4" />
-                </div>
+            <ul className="space-y-4 pt-2">
+              <li className="flex items-start gap-3">
+                <CheckCircle2 className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" />
                 <div>
-                  <h2 className="text-sm font-semibold text-white">Multi-Source Threat Feeds</h2>
+                  <div className="text-sm font-medium text-white">Scan a repo or lockfile</div>
                   <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Cross-references OSV.dev, NVD 2.0, FIRST EPSS, and CISA KEV in real time.
+                    Upload package-lock.json or paste any public GitHub link.
                   </p>
                 </div>
-              </div>
+              </li>
 
-              <div className="flex items-start gap-3.5">
-                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 border border-slate-700 text-blue-400">
-                  <GitBranch className="h-4 w-4" />
-                </div>
+              <li className="flex items-start gap-3">
+                <CheckCircle2 className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" />
                 <div>
-                  <h2 className="text-sm font-semibold text-white">Transitive Root Attribution</h2>
+                  <div className="text-sm font-medium text-white">See what causes the risk</div>
                   <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Visualizes shortest dependency chains from direct imports to vulnerable packages.
+                    Follow nested packages back to the direct dependency you installed.
                   </p>
                 </div>
-              </div>
+              </li>
 
-              <div className="flex items-start gap-3.5">
-                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 border border-slate-700 text-blue-400">
-                  <Sparkles className="h-4 w-4" />
-                </div>
+              <li className="flex items-start gap-3">
+                <CheckCircle2 className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" />
                 <div>
-                  <h2 className="text-sm font-semibold text-white">Evidence-Grounded Guidance</h2>
+                  <div className="text-sm font-medium text-white">Copy ready-to-run fixes</div>
                   <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Generates deterministic upgrade steps backed strictly by persisted scan records.
+                    Get tested upgrade commands and simple plain-English explanations.
                   </p>
                 </div>
-              </div>
-            </div>
+              </li>
+            </ul>
           </div>
 
-          <div className="relative z-10 mt-10 pt-6 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-            <span>OAuth 2.0 + JWT Protected</span>
-            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              v2 Workspace
-            </span>
+          <div className="mt-10 pt-5 border-t border-slate-800 text-xs text-slate-400">
+            Sign in securely with Google, GitHub, or email
           </div>
         </aside>
 

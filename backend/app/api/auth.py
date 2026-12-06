@@ -186,7 +186,7 @@ async def google_oauth_callback(
 
     email = profile.get("email")
     sub = profile.get("sub")
-    if not email or not sub:
+    if not email or not sub or profile.get("email_verified") is False:
         return _oauth_error_redirect("Google account did not return a verified email address.")
 
     user = upsert_oauth_user(
@@ -285,7 +285,7 @@ async def github_oauth_callback(
                         None,
                     )
                     any_verified = next((e.get("email") for e in emails if e.get("verified")), None)
-                    email = primary_verified or any_verified or (emails[0].get("email") if emails else None)
+                    email = primary_verified or any_verified
     except httpx.HTTPError as exc:
         logger.warning("Auth | GitHub OAuth network error: %s", exc)
         return _oauth_error_redirect("Network error communicating with GitHub OAuth.")
