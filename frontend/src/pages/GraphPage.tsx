@@ -1,13 +1,16 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import PageContainer from '../components/layout/PageContainer'
 import GraphViewport from '../components/graph/GraphViewport'
 import NodeInspectorRail from '../components/graph/NodeInspectorRail'
 import GraphListFallback from '../components/graph/GraphListFallback'
+import { EmptyState } from '../components/common/EmptyState'
 import type { GraphNodeData } from '../types'
 import { useScan } from '../context/useScan'
 import { Download, Maximize2, Minimize2, Search, List, GitBranch, ChevronDown } from 'lucide-react'
 
 export default function GraphPage() {
+  const navigate = useNavigate()
   const { graphNodes, graphEdges, currentScan, isDemoMode } = useScan()
   const nodes = graphNodes
 
@@ -68,7 +71,7 @@ export default function GraphPage() {
     ? `${currentScan.repository_name}@${currentScan.branch || 'main'}`
     : isDemoMode
     ? 'payment-api@main'
-    : 'root-project@main'
+    : 'No repository scanned'
 
   const vulnNodesCount = useMemo(() => nodes.filter((n) => n.vulnerable).length, [nodes])
 
@@ -155,7 +158,17 @@ export default function GraphPage() {
         </div>
 
         {/* Viewport */}
-        {viewMode === 'visual' ? (
+        {nodes.length === 0 ? (
+          <div className="my-auto py-12">
+            <EmptyState
+              icon="search"
+              title="No Dependency Graph Yet"
+              description="Upload a lockfile or scan a public GitHub repository from Overview to visualize package relationships."
+              actionLabel="Go to Overview"
+              onAction={() => navigate('/overview')}
+            />
+          </div>
+        ) : viewMode === 'visual' ? (
           <GraphViewport
             nodes={visibleNodes}
             edges={graphEdges}

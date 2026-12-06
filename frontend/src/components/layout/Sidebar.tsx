@@ -44,7 +44,7 @@ function NavItem({ to, label, icon: IconComponent, badge }: NavItemProps) {
 export default function Sidebar() {
   const { findings, scansList, currentScan, isDemoMode, scopeMetrics } = useScan()
 
-  const usingSampleFallback = isDemoMode || (!currentScan && scansList.length === 0)
+  const usingSampleFallback = isDemoMode
   const findingsBadge = String(findings.length)
   const scansBadge = scansList.length > 0 ? String(scansList.length) : undefined
   const activeRepo = currentScan?.repository_name || (usingSampleFallback ? 'payment-api' : 'No active scan')
@@ -117,7 +117,13 @@ export default function Sidebar() {
           </span>
           <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>{usingSampleFallback ? 'Sample project loaded' : 'Live scan database'}</span>
+            <span>
+              {usingSampleFallback
+                ? 'Sample project loaded'
+                : currentScan
+                ? 'Live scan database'
+                : 'No scans yet'}
+            </span>
           </div>
         </div>
       </div>

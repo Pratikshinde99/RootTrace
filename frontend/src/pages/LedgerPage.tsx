@@ -138,7 +138,7 @@ export default function LedgerPage() {
     })
   }, [allFindings, filters])
 
-  const repoName = currentScan?.repository_name || (isDemoMode ? 'payment-api' : 'root-project')
+  const repoName = currentScan?.repository_name || (isDemoMode ? 'payment-api' : 'No repository scanned')
   const branchName = currentScan?.branch || (isDemoMode ? 'main' : '—')
   const directCount = allFindings.filter((f) => f.depth <= 1).length
 

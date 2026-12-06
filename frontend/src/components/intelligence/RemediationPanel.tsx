@@ -21,6 +21,7 @@ export const RemediationPanel: React.FC<RemediationPanelProps> = ({
   const [copiedSnippet, setCopiedSnippet] = useState<string | null>(null)
 
   const hasValidFix = Boolean(fixedVersion && fixedVersion !== 'None' && fixedVersion !== 'Unfixed')
+  const isPyPi = remediationCommand.trim().toLowerCase().startsWith('pip ')
 
   const copyToClipboard = (text: string, key: string) => {
     navigator.clipboard.writeText(text)
@@ -29,7 +30,11 @@ export const RemediationPanel: React.FC<RemediationPanelProps> = ({
   }
 
   const overrideJson = hasValidFix
-    ? `{\n  "overrides": {\n    "${packageName}": "^${fixedVersion}"\n  }\n}`
+    ? isPyPi
+      ? `${packageName}==${fixedVersion}`
+      : `{\n  "overrides": {\n    "${packageName}": "^${fixedVersion}"\n  }\n}`
+    : isPyPi
+    ? '# No fixed version reported by advisory feeds yet'
     : `// No fixed version reported by advisory feeds yet`
 
   return (
@@ -66,10 +71,18 @@ export const RemediationPanel: React.FC<RemediationPanelProps> = ({
 
       {hasValidFix ? (
         <>
-          {/* Option 1: package.json override */}
+          {/* Option 1: Lockfile / Manifest pin */}
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-slate-700">
-              Option 1: Add override in <code className="font-mono">package.json</code>
+              {isPyPi ? (
+                <>
+                  Option 1: Pin version in <code className="font-mono">requirements.txt</code>
+                </>
+              ) : (
+                <>
+                  Option 1: Add override in <code className="font-mono">package.json</code>
+                </>
+              )}
             </span>
             <div className="relative">
               <pre className="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto">

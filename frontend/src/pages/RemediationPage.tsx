@@ -11,9 +11,9 @@ import { useScan } from '../context/useScan'
 
 export default function RemediationPage() {
   const navigate = useNavigate()
-  const { findings, currentScan, scansList, isDemoMode } = useScan()
+  const { findings, currentScan, isDemoMode } = useScan()
 
-  const usingSampleFallback = isDemoMode || (!currentScan && scansList.length === 0)
+  const usingSampleFallback = isDemoMode
 
   const sortedFindings = useMemo(() => {
     return [...findings].sort((a, b) => b.riskScore - a.riskScore)

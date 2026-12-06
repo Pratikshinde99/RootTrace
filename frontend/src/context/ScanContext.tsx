@@ -204,7 +204,7 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearError = useCallback(() => setScanError(null), [])
 
-  const usingSample = isDemoMode || (!currentScan && scansList.length === 0)
+  const usingSample = isDemoMode
 
   const findings: Finding[] = useMemo(() => {
     if (usingSample) return DEMO_FINDINGS
@@ -228,12 +228,14 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [currentScan])
 
   const graphNodes: GraphNodeData[] = useMemo(() => {
-    if (usingSample || !currentGraph) return DEMO_GRAPH_NODES
+    if (usingSample) return DEMO_GRAPH_NODES
+    if (!currentGraph) return []
     return mapGraphResponseToNodes(currentGraph)
   }, [usingSample, currentGraph])
 
   const graphEdges: GraphEdgeData[] = useMemo(() => {
-    if (usingSample || !currentGraph) return DEMO_GRAPH_EDGES
+    if (usingSample) return DEMO_GRAPH_EDGES
+    if (!currentGraph) return []
     return mapGraphResponseToEdges(currentGraph)
   }, [usingSample, currentGraph])
 

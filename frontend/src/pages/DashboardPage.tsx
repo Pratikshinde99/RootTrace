@@ -17,11 +17,11 @@ export default function DashboardPage() {
     currentScan,
     backendOffline,
     isDemoMode,
-    scansList,
+    setDemoMode,
     isLoading,
   } = useScan()
 
-  const usingSample = isDemoMode || (!currentScan && scansList.length === 0)
+  const usingSample = isDemoMode
 
   // Exact counts computed directly from the active findings array
   const directFindings = findings.filter((f) => f.depth <= 1).length
@@ -79,12 +79,12 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* Backend connection / Sample mode notice (only shown when relevant) */}
+      {/* Backend connection notice (only shown when unreachable) */}
       {backendOffline && (
         <div className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
-            Backend API (<code className="font-mono">127.0.0.1:8000</code>) is offline — showing sample project data (<code className="font-mono">payment-api</code>). Start the backend server to scan real files.
+            Unable to reach the scan backend API right now. If the server is waking up from sleep, please wait a moment and retry.
           </span>
         </div>
       )}
@@ -253,6 +253,14 @@ export default function DashboardPage() {
               <ExposureRoute key={route.id} route={route} />
             ))}
           </div>
+        ) : !currentScan && !usingSample ? (
+          <EmptyState
+            icon="search"
+            title="No Scans Yet"
+            description="Upload a package-lock.json, poetry.lock, or requirements.txt file—or scan a public GitHub repository above—to inspect real vulnerabilities."
+            actionLabel="Load Sample Project"
+            onAction={() => setDemoMode(true)}
+          />
         ) : (
           <EmptyState
             icon="verified"

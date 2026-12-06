@@ -48,4 +48,35 @@ describe('DashboardPage', () => {
     expect(screen.queryByText('Skeleton View')).not.toBeInTheDocument()
     expect(screen.queryByText('Empty State')).not.toBeInTheDocument()
   })
+
+  it('shows all zero metrics and empty state for a new user with no scans', () => {
+    const emptyContext: ScanContextValue = {
+      ...mockContext,
+      isDemoMode: false,
+      currentScan: null,
+      findings: [],
+      exposureRoutes: [],
+      graphNodes: [],
+      scopeMetrics: {
+        monitoredRepos: 0,
+        resolvedNodes: 0,
+        activeFindings: 0,
+        activeKevCount: 0,
+        distribution: { critical: 0, high: 0, medium: 0, low: 0 },
+      },
+    }
+
+    render(
+      <MemoryRouter>
+        <ScanContext.Provider value={emptyContext}>
+          <DashboardPage />
+        </ScanContext.Provider>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByText('No Scans Yet')).toBeInTheDocument()
+    expect(screen.getByText('0 dependencies')).toBeInTheDocument()
+    expect(screen.getByText('(0 direct, 0 transitive)')).toBeInTheDocument()
+    expect(screen.getByText('No vulnerabilities')).toBeInTheDocument()
+  })
 })

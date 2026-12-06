@@ -5,10 +5,10 @@ import { useAuth } from '../../context/useAuth'
 
 export default function Header() {
   const navigate = useNavigate()
-  const { currentScan, scansList, findings, scopeMetrics, isDemoMode, setDemoMode } = useScan()
+  const { currentScan, findings, scopeMetrics, isDemoMode, setDemoMode } = useScan()
   const { user, logout } = useAuth()
 
-  const usingSampleFallback = isDemoMode || (!currentScan && scansList.length === 0)
+  const usingSampleFallback = isDemoMode
   const repoName = currentScan?.repository_name || (usingSampleFallback ? 'payment-api' : 'No repository scanned')
   const branchName = currentScan?.branch || (usingSampleFallback ? 'main' : '—')
   const activeFindingsCount = findings.length

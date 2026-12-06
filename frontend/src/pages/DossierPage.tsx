@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Download, CheckCircle2, X } from 'lucide-react'
 import PageContainer from '../components/layout/PageContainer'
 import SeverityBadge from '../components/badges/SeverityBadge'
@@ -9,6 +9,7 @@ import ProvenanceStack from '../components/trace/ProvenanceStack'
 import RiskCalculation from '../components/intelligence/RiskCalculation'
 import RemediationPanel from '../components/intelligence/RemediationPanel'
 import AiGuidanceCard from '../components/intelligence/AiGuidanceCard'
+import { EmptyState } from '../components/common/EmptyState'
 import { useScan } from '../context/useScan'
 import { mapEvidenceOutToSourceRecords } from '../api/adapters'
 import {
@@ -18,14 +19,33 @@ import {
 
 export default function DossierPage() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const { findings, currentScan, isDemoMode } = useScan()
 
   const finding =
     findings.find((f) => f.id === id || f.cveId.toLowerCase() === id?.toLowerCase()) ||
-    DEMO_FINDINGS.find((f) => f.id === id || f.cveId.toLowerCase() === id?.toLowerCase()) ||
     findings[0] ||
-    DEMO_FINDINGS[1]
+    (isDemoMode
+      ? DEMO_FINDINGS.find((f) => f.id === id || f.cveId.toLowerCase() === id?.toLowerCase()) ||
+        DEMO_FINDINGS[1]
+      : undefined)
+
+  if (!finding) {
+    return (
+      <PageContainer>
+        <div className="py-12">
+          <EmptyState
+            icon="search"
+            title="No Finding Loaded"
+            description="Run a scan from Overview or open a vulnerability from the ledger to view its evidence dossier."
+            actionLabel="Go to Overview"
+            onAction={() => navigate('/overview')}
+          />
+        </div>
+      </PageContainer>
+    )
+  }
 
   const rawFinding = currentScan?.findings.find(
     (rf) =>
@@ -37,7 +57,9 @@ export default function DossierPage() {
   const sources =
     rawFinding && rawFinding.evidence_records && rawFinding.evidence_records.length > 0
       ? mapEvidenceOutToSourceRecords(rawFinding)
-      : DEMO_EVIDENCE_SOURCES_LODASH
+      : isDemoMode
+      ? DEMO_EVIDENCE_SOURCES_LODASH
+      : []
 
   const handleExportPack = () => {
     const payload = {
@@ -191,18 +213,16 @@ export default function DossierPage() {
 
           {/* CISA KEV */}
           <div
-            className={`p-4 rounded-xl border shadow-xs flex flex-col justify-between gap-2 ${
-              finding.isKev ? 'bg-red-50/50 border-red-200' : 'bg-white border-slate-200'
-            }`}
+            className={`p-4 rounded-xl border shadow-xs flex flex-col justify-between gap-2 ${finding.isKev ? 'bg-red-50/50 border-red-200' : 'bg-white border-slate-200'
+              }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">CISA KEV</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  finding.isKev
-                    ? 'bg-red-600 text-white'
-                    : 'bg-slate-100 text-slate-600 border border-slate-200'
-                }`}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${finding.isKev
+                  ? 'bg-red-600 text-white'
+                  : 'bg-slate-100 text-slate-600 border border-slate-200'
+                  }`}
               >
                 {finding.isKev ? 'Active' : 'Not Listed'}
               </span>
