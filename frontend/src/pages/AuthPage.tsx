@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ShieldCheck,
   CheckCircle2,
@@ -408,16 +408,23 @@ export default function AuthPage() {
             </form>
 
             {/* Footer Toggle */}
-            <p className="text-center text-xs text-slate-500">
-              {isRegister ? 'Already have an account? ' : 'New to RootTrace? '}
-              <button
-                type="button"
-                onClick={() => switchMode(isRegister ? 'login' : 'register')}
-                className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer"
-              >
-                {isRegister ? 'Sign in' : 'Create an account'}
-              </button>
-            </p>
+            <div className="space-y-2 text-center text-xs text-slate-500">
+              <p>
+                {isRegister ? 'Already have an account? ' : 'New to RootTrace? '}
+                <button
+                  type="button"
+                  onClick={() => switchMode(isRegister ? 'login' : 'register')}
+                  className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer"
+                >
+                  {isRegister ? 'Sign in' : 'Create an account'}
+                </button>
+              </p>
+              <p>
+                <Link to="/privacy" className="text-slate-400 hover:text-slate-600 underline">
+                  Privacy Policy
+                </Link>
+              </p>
+            </div>
           </div>
         </section>
       </div>

@@ -4,6 +4,7 @@ import AppShell from './components/layout/AppShell'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 
 const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage'))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
@@ -25,9 +26,10 @@ export default function App() {
   return (
     <Suspense fallback={<PageFallback />}>
       <Routes>
-        {/* Authentication — no shell */}
+        {/* Authentication & public pages — no shell */}
         <Route path="/login" element={<AuthPage />} />
         <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
 
         {/* Protected workspace shell routes */}
         <Route element={<ProtectedRoute />}>

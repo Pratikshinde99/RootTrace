@@ -12,6 +12,7 @@ Authentication & OAuth2 router for RootTrace:
     GET  /api/v1/auth/oauth/github/callback - Exchange GitHub code -> RootTrace JWT
 """
 
+import os
 from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -64,6 +65,15 @@ def _oauth_error_redirect(message: str) -> RedirectResponse:
 
 
 def _callback_url(request: Request, provider: str) -> str:
+    public_url = os.environ.get("BACKEND_PUBLIC_URL", "").strip().rstrip("/")
+    if public_url:
+        return f"{public_url}/api/v1/auth/oauth/{provider}/callback"
+
+    fwd_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
+    fwd_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+    if fwd_proto and fwd_host:
+        return f"{fwd_proto}://{fwd_host}/api/v1/auth/oauth/{provider}/callback"
+
     base = str(request.base_url).rstrip("/")
     return f"{base}/api/v1/auth/oauth/{provider}/callback"
 
