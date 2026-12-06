@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.vulnerability import router as vulnerability_router
 from app.api.scan import router as scan_router
 from app.api.ai import router as ai_router
+from app.api.auth import router as auth_router
 from app.db.session import init_db
 from app.utils.logger import get_logger
 
@@ -75,6 +76,7 @@ app.add_middleware(
 )
 
 # ── Routers ───────────────────────────────────────────────────────────────────
+app.include_router(auth_router)
 app.include_router(scan_router)
 app.include_router(vulnerability_router)
 app.include_router(ai_router)

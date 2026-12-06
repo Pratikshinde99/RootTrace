@@ -20,7 +20,8 @@ from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, s
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db, SessionLocal
-from app.models.db import ScanModel, FindingModel, PackageModel, DependencyModel
+from app.models.db import ScanModel, FindingModel, PackageModel, DependencyModel, UserModel
+from app.services.auth.auth_service import require_current_user
 from app.schemas.scan_schema import (
     ScanResponse,
     FindingOut,
@@ -160,6 +161,7 @@ async def create_scan(
     branch: Optional[str] = Form(None, description="Git branch name (e.g. 'main')"),
     commit_sha: Optional[str] = Form(None, description="Commit SHA"),
     _db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
 ) -> ScanResponse:
     """POST /scan — Upload package-lock.json (multipart/form-data)"""
     if not file or not file.filename:
@@ -242,6 +244,7 @@ async def create_scan(
 async def scan_repository(
     request: RepositoryScanRequest,
     _db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
 ) -> ScanResponse:
     """POST /scan/repository — Ingest and scan public GitHub repository."""
     # 1. Secure retrieval offloaded to threadpool
@@ -310,7 +313,11 @@ async def scan_repository(
     summary="List historical scans",
     description="Retrieve all previously executed scans ordered by date descending.",
 )
-def list_scans(limit: int = 50, db: Session = Depends(get_db)) -> list[ScanSummaryOut]:
+def list_scans(
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
+) -> list[ScanSummaryOut]:
     """GET /scans"""
     scans = (
         db.query(ScanModel)
@@ -341,7 +348,11 @@ def list_scans(limit: int = 50, db: Session = Depends(get_db)) -> list[ScanSumma
     summary="Get scan results by ID",
     description="Retrieve a previously executed scan and all associated vulnerability findings.",
 )
-def get_scan(scan_id: str, db: Session = Depends(get_db)) -> ScanResponse:
+def get_scan(
+    scan_id: str,
+    db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
+) -> ScanResponse:
     """GET /scan/{scan_id}"""
     scan_rec = db.query(ScanModel).filter(ScanModel.id == scan_id).first()
     if not scan_rec:
@@ -373,7 +384,11 @@ def get_scan(scan_id: str, db: Session = Depends(get_db)) -> ScanResponse:
     summary="Get dependency graph for scan",
     description="Retrieve persisted nodes and edges representing the dependency topology.",
 )
-def get_scan_graph(scan_id: str, db: Session = Depends(get_db)) -> ScanGraphResponse:
+def get_scan_graph(
+    scan_id: str,
+    db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
+) -> ScanGraphResponse:
     """GET /scan/{scan_id}/graph"""
     scan_rec = db.query(ScanModel).filter(ScanModel.id == scan_id).first()
     if not scan_rec:
@@ -476,7 +491,11 @@ def get_scan_graph(scan_id: str, db: Session = Depends(get_db)) -> ScanGraphResp
     summary="Get individual finding by ID with all evidence records",
     description="Retrieve a single finding and its complete multi-source evidence dossier.",
 )
-def get_finding(finding_id: int, db: Session = Depends(get_db)) -> FindingOut:
+def get_finding(
+    finding_id: int,
+    db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
+) -> FindingOut:
     """GET /findings/{finding_id}"""
     finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()
     if not finding:

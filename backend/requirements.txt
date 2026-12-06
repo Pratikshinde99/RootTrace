@@ -27,3 +27,7 @@ python-dotenv>=1.0.1
 # -- AI Guidance & Remediation Providers ---------------------------------------
 openai>=1.50.0
 google-genai>=1.0.0
+
+# -- Authentication & OAuth2 ---------------------------------------------------
+PyJWT>=2.10.0
+bcrypt>=4.2.0

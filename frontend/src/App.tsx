@@ -1,6 +1,9 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import AppShell from './components/layout/AppShell'
+import ProtectedRoute from './components/auth/ProtectedRoute'
+
+const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage'))
 
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
@@ -24,16 +27,19 @@ export default function App() {
       <Routes>
         {/* Authentication — no shell */}
         <Route path="/login" element={<AuthPage />} />
+        <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
 
-        {/* Workspace shell routes */}
-        <Route element={<AppShell />}>
-          <Route path="/" element={<Navigate to="/overview" replace />} />
-          <Route path="/overview" element={<DashboardPage />} />
-          <Route path="/findings" element={<LedgerPage />} />
-          <Route path="/findings/:id" element={<DossierPage />} />
-          <Route path="/graph" element={<GraphPage />} />
-          <Route path="/remediation" element={<RemediationPage />} />
-          <Route path="/scans" element={<ScansPage />} />
+        {/* Protected workspace shell routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<Navigate to="/overview" replace />} />
+            <Route path="/overview" element={<DashboardPage />} />
+            <Route path="/findings" element={<LedgerPage />} />
+            <Route path="/findings/:id" element={<DossierPage />} />
+            <Route path="/graph" element={<GraphPage />} />
+            <Route path="/remediation" element={<RemediationPage />} />
+            <Route path="/scans" element={<ScansPage />} />
+          </Route>
         </Route>
 
         {/* Fallback */}

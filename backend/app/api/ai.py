@@ -15,10 +15,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models.db import FindingModel
+from app.models.db import FindingModel, UserModel
 from app.schemas.ai_schema import AiGuidanceResponse, RemediationPlanOut
 from app.services.ai.ai_service import AiGuidanceService
 from app.services.ai.remediation_service import build_deterministic_remediation_plan
+from app.services.auth.auth_service import require_current_user
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -43,6 +44,7 @@ def request_ai_guidance(
     finding_id: int,
     force_refresh: bool = Query(default=False, description="Bypass cache and force model generation"),
     db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
 ) -> AiGuidanceResponse:
     """POST /api/v1/findings/{finding_id}/ai-guidance"""
     finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()
@@ -71,6 +73,7 @@ def request_ai_guidance(
 def get_ai_guidance(
     finding_id: int,
     db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
 ) -> AiGuidanceResponse:
     """GET /api/v1/findings/{finding_id}/ai-guidance"""
     finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()
@@ -104,6 +107,7 @@ def get_ai_guidance(
 def get_remediation_plan(
     finding_id: int,
     db: Session = Depends(get_db),
+    _current_user: UserModel = Depends(require_current_user),
 ) -> RemediationPlanOut:
     """GET /api/v1/findings/{finding_id}/remediation-plan"""
     finding = db.query(FindingModel).filter(FindingModel.id == finding_id).first()

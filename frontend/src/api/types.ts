@@ -146,3 +146,23 @@ export interface ApiRemediationPlan {
   is_compatibility_verified?: boolean
 }
 
+export interface ApiAuthUser {
+  id: number
+  email: string
+  full_name?: string | null
+  auth_provider: 'local' | 'google' | 'github' | string
+  avatar_url?: string | null
+  created_at: string
+}
+
+export interface ApiAuthResponse {
+  access_token: string
+  token_type: string
+  user: ApiAuthUser
+}
+
+export interface ApiOAuthProviders {
+  google: boolean
+  github: boolean
+}
+

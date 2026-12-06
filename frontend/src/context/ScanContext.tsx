@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
-import { api, ApiError } from '../api/client'
+import { api, ApiError, getStoredAuthToken } from '../api/client'
 import type { ApiScanResponse, ApiScanSummaryOut, ApiScanGraphResponse } from '../api/types'
 import type { Finding, ExposureRoute, ScopeMetrics, MonitoredRepo, GraphNodeData, GraphEdgeData } from '../types'
 import {
@@ -58,30 +58,48 @@ export const ScanProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let active = true
-    api
-      .listScans(20)
-      .then(async (list) => {
-        if (!active) return
-        setBackendOffline(false)
-        setScansList(list)
-        if (list.length > 0) {
-          const newest = list[0]
-          const fullScan = await api.getScan(newest.scan_id)
+    const loadInitial = () => {
+      if (!getStoredAuthToken()) return
+      api
+        .listScans(20)
+        .then(async (list) => {
           if (!active) return
-          setCurrentScan(fullScan)
-          try {
-            const graph = await api.getScanGraph(newest.scan_id)
-            if (active) setCurrentGraph(graph)
-          } catch {
-            // ignore graph fetch failure
+          setBackendOffline(false)
+          setScansList(list)
+          if (list.length > 0) {
+            const newest = list[0]
+            const fullScan = await api.getScan(newest.scan_id)
+            if (!active) return
+            setCurrentScan(fullScan)
+            try {
+              const graph = await api.getScanGraph(newest.scan_id)
+              if (active) setCurrentGraph(graph)
+            } catch {
+              // ignore graph fetch failure
+            }
           }
-        }
-      })
-      .catch(() => {
-        if (active) setBackendOffline(true)
-      })
+        })
+        .catch(() => {
+          if (active) setBackendOffline(true)
+        })
+    }
+
+    const handleAuthenticated = () => {
+      loadInitial()
+    }
+    const handleUnauthorized = () => {
+      setCurrentScan(null)
+      setCurrentGraph(null)
+      setScansList([])
+    }
+
+    loadInitial()
+    window.addEventListener('roottrace:authenticated', handleAuthenticated)
+    window.addEventListener('roottrace:unauthorized', handleUnauthorized)
     return () => {
       active = false
+      window.removeEventListener('roottrace:authenticated', handleAuthenticated)
+      window.removeEventListener('roottrace:unauthorized', handleUnauthorized)
     }
   }, [])
 

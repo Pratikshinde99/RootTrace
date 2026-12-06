@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from './App'
+import { AuthContext, type AuthContextValue } from './context/authContextDef'
 import { ScanContext, type ScanContextValue } from './context/scanContextDef'
 import {
   DEMO_FINDINGS,
@@ -34,12 +35,45 @@ const baseContext: ScanContextValue = {
   clearError: () => {},
 }
 
-function renderRoute(initialEntry: string) {
+const authenticatedAuthContext: AuthContextValue = {
+  user: {
+    id: 1,
+    email: 'pratik@roottrace.dev',
+    full_name: 'Pratik',
+    auth_provider: 'google',
+    avatar_url: null,
+    created_at: '2026-12-06T00:00:00Z',
+  },
+  token: 'test-jwt-token',
+  isAuthenticated: true,
+  isInitializing: false,
+  providers: { google: true, github: true },
+  loginLocal: async () => {},
+  registerLocal: async () => {},
+  completeOAuthToken: async () => {},
+  logout: () => {},
+  startGoogleOAuth: () => {},
+  startGitHubOAuth: () => {},
+}
+
+const unauthenticatedAuthContext: AuthContextValue = {
+  ...authenticatedAuthContext,
+  user: null,
+  token: null,
+  isAuthenticated: false,
+}
+
+function renderRoute(
+  initialEntry: string,
+  authCtx: AuthContextValue = authenticatedAuthContext
+) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <ScanContext.Provider value={baseContext}>
-        <App />
-      </ScanContext.Provider>
+      <AuthContext.Provider value={authCtx}>
+        <ScanContext.Provider value={baseContext}>
+          <App />
+        </ScanContext.Provider>
+      </AuthContext.Provider>
     </MemoryRouter>
   )
 }
@@ -94,5 +128,30 @@ describe('RootTrace Workspace Routes (E2E Smoke)', () => {
     })
     expect(screen.getByText('Risk Score Breakdown')).toBeInTheDocument()
     expect(screen.getByText('Verified Advisory Sources')).toBeInTheDocument()
+  })
+
+  it('redirects unauthenticated visitors to /login with Google & GitHub OAuth sign-in and sign-up options', async () => {
+    renderRoute('/overview', unauthenticatedAuthContext)
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /sign in to roottrace/i })).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: /sign in with google/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /sign in with github/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: /create account/i }))
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /create your roottrace account/i })).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: /sign up with google/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /sign up with github/i })).toBeInTheDocument()
+    expect(screen.getByLabelText(/full name/i)).toBeInTheDocument()
+  })
+
+  it('shows authenticated user profile and sign-out button in workspace header', async () => {
+    renderRoute('/overview', authenticatedAuthContext)
+    await waitFor(() => {
+      expect(screen.getByText('Pratik')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: /sign out/i })).toBeInTheDocument()
   })
 })

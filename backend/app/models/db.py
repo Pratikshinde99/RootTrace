@@ -232,3 +232,20 @@ class AiGuidanceModel(Base):
         Index("idx_guidance_finding_fingerprint", "finding_id", "evidence_fingerprint"),
     )
 
+
+class UserModel(Base):
+    """Represents an authenticated RootTrace user (local email/password or Google/GitHub OAuth)."""
+
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    email = Column(String(255), unique=True, nullable=False, index=True)
+    full_name = Column(String(255), nullable=True, default=None)
+    password_hash = Column(String(255), nullable=True, default=None)
+    auth_provider = Column(String(32), default="local", nullable=False)  # "local" | "google" | "github"
+    provider_user_id = Column(String(255), nullable=True, default=None, index=True)
+    avatar_url = Column(String(500), nullable=True, default=None)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    last_login_at = Column(DateTime, nullable=True, default=None)
+

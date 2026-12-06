@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Plus, LogOut } from 'lucide-react'
 import { useScan } from '../../context/useScan'
+import { useAuth } from '../../context/useAuth'
 
 export default function Header() {
   const navigate = useNavigate()
   const { currentScan, scansList, findings, scopeMetrics, isDemoMode, setDemoMode } = useScan()
+  const { user, logout } = useAuth()
 
   const usingSampleFallback = isDemoMode || (!currentScan && scansList.length === 0)
   const repoName = currentScan?.repository_name || (usingSampleFallback ? 'payment-api' : 'No repository scanned')
@@ -15,6 +17,14 @@ export default function Header() {
   const handleNewScan = () => {
     navigate(`/overview?newScan=${Date.now()}`)
   }
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
+  const displayName = user?.full_name || user?.email || 'Account'
+  const initials = displayName.trim().charAt(0).toUpperCase() || 'R'
 
   return (
     <header className="fixed top-0 left-0 md:left-[230px] right-0 h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 z-40">
@@ -76,6 +86,37 @@ export default function Header() {
             <Plus className="w-3.5 h-3.5" />
             <span>New Scan</span>
           </button>
+
+          {user && (
+            <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
+              <div
+                className="hidden sm:flex items-center gap-2 text-xs text-slate-700"
+                title={`${displayName} (${user.auth_provider})`}
+              >
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={displayName}
+                    className="w-6 h-6 rounded-full object-cover border border-slate-200"
+                  />
+                ) : (
+                  <span className="w-6 h-6 rounded-full bg-slate-900 text-white text-[11px] font-semibold flex items-center justify-center">
+                    {initials}
+                  </span>
+                )}
+                <span className="font-medium max-w-[120px] truncate">{displayName}</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign out"
+                aria-label="Sign out"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>
