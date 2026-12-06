@@ -2,9 +2,9 @@ name: RootTrace CI
 
 on:
   push:
-    branches: [main, Pratik_RootTrace]
+    branches: [Main, main, Pratik_RootTrace]
   pull_request:
-    branches: [main, Pratik_RootTrace]
+    branches: [Main, main, Pratik_RootTrace]
 
 jobs:
   backend-ci:
