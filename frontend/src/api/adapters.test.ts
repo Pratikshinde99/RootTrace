@@ -4,6 +4,7 @@ import {
   mapFindingsToExposureRoutes,
   mapScanToScopeMetrics,
 } from './adapters'
+import { normalizeApiBase } from './client'
 import type { ApiFindingOut, ApiScanResponse } from './types'
 
 const sampleApiFinding = (overrides: Partial<ApiFindingOut> = {}): ApiFindingOut => ({
@@ -69,5 +70,15 @@ describe('API adapters', () => {
     expect(metrics.resolvedNodes).toBe(15)
     expect(metrics.activeFindings).toBe(1)
     expect(metrics.distribution.medium).toBe(1)
+  })
+
+  it('strips trailing slashes from VITE_API_BASE_URL to prevent double-slash OAuth 404s', () => {
+    expect(normalizeApiBase('https://roottrace-b1i5.onrender.com/')).toBe(
+      'https://roottrace-b1i5.onrender.com'
+    )
+    expect(normalizeApiBase('https://roottrace-b1i5.onrender.com///')).toBe(
+      'https://roottrace-b1i5.onrender.com'
+    )
+    expect(normalizeApiBase('')).toBe('http://127.0.0.1:8000')
   })
 })

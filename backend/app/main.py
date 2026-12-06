@@ -61,7 +61,7 @@ def get_allowed_origins() -> list[str]:
     """Retrieve explicit CORS origins from environment or default allowlist."""
     raw = os.environ.get("CORS_ALLOWED_ORIGINS", "")
     if raw.strip():
-        return [orig.strip() for orig in raw.split(",") if orig.strip()]
+        return [orig.strip().rstrip("/") for orig in raw.split(",") if orig.strip()]
     return list(DEFAULT_ALLOWED_ORIGINS)
 
 

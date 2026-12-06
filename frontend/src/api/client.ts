@@ -16,7 +16,12 @@ import type {
   ApiOAuthProviders,
 } from './types'
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || 'http://127.0.0.1:8000'
+export function normalizeApiBase(rawUrl?: string): string {
+  const value = (rawUrl ?? '').trim() || 'http://127.0.0.1:8000'
+  return value.replace(/\/+$/, '')
+}
+
+const API_BASE = normalizeApiBase(import.meta.env.VITE_API_BASE_URL as string | undefined)
 export const AUTH_TOKEN_KEY = 'roottrace_auth_token'
 
 export function getStoredAuthToken(): string | null {
