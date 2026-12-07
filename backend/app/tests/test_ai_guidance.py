@@ -924,4 +924,39 @@ class TestGeminiProviderIntegration:
         count = db.query(AiGuidanceModel).filter(AiGuidanceModel.finding_id == sample_finding_lodashed.id).count()
         assert count == 0
 
+    def test_gemini_504_deadline_exceeded_falls_back_to_flash_lite(self, sample_finding_lodashed, db, monkeypatch):
+        monkeypatch.setenv("ROOTTRACE_AI_ENABLED", "true")
+        monkeypatch.setenv("AI_PROVIDER", "gemini")
+        monkeypatch.setenv("GEMINI_API_KEY", "mock-key")
+        monkeypatch.setenv("GEMINI_MODEL", "gemini-3.8-flash")
+
+        valid_output = AiGuidanceModelOutput(
+            status="READY",
+            summary="Fallback guidance summary.",
+            technical_explanation="Recovered using gemini-3.5-flash-lite.",
+            evidence_refs=["CVE-2021-23337"],
+            remediation_action="Override lodash to 4.17.21",
+            fixed_version_supported=True,
+            target_version="4.17.21",
+            remediation_command='npm pkg set overrides.lodash="^4.17.21" && npm install',
+            limitations=[],
+        )
+        ok_resp = MagicMock()
+        ok_resp.parsed = valid_output
+        ok_resp.candidates = [MagicMock(finish_reason="STOP")]
+
+        mock_gemini_client = MagicMock()
+        mock_gemini_client.models.generate_content.side_effect = [
+            RuntimeError("504 DEADLINE_EXCEEDED. Deadline expired before operation could complete."),
+            ok_resp,
+        ]
+
+        service = AiGuidanceService(gemini_client=mock_gemini_client)
+        resp = service.generate_guidance(sample_finding_lodashed, db)
+
+        assert resp.status == "READY"
+        assert resp.model_id == "gemini-3.5-flash-lite"
+        assert mock_gemini_client.models.generate_content.call_count == 2
+        assert mock_gemini_client.models.generate_content.call_args_list[1].kwargs["model"] == "gemini-3.5-flash-lite"
+
 

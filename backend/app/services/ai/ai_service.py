@@ -26,6 +26,7 @@ from app.schemas.ai_schema import (
 from app.services.ai.config import (
     get_ai_provider,
     get_gemini_api_key,
+    get_gemini_fallback_model,
     get_gemini_model,
     get_gemini_timeout_seconds,
     get_openai_api_key,
@@ -244,13 +245,14 @@ class AiGuidanceService:
                     generated_at=now_str,
                     message="Gemini API key is not configured. Set the GEMINI_API_KEY environment variable.",
                 )
-            model_output, err_resp = self._call_gemini(
+            model_output, err_resp, effective_model_id = self._call_gemini(
                 api_key=api_key,
                 model_id=model_id,
                 context=context,
                 user_content=user_content,
                 now_str=now_str,
             )
+            model_id = effective_model_id
             if err_resp:
                 return err_resp
 
@@ -314,6 +316,84 @@ class AiGuidanceService:
 
         return validated_response
 
+    @staticmethod
+    def _is_retryable_gemini_error(err_msg: str) -> bool:
+        lower = err_msg.lower()
+        return any(
+            token in lower
+            for token in ("504", "deadline_exceeded", "timed out", "readtimeout", "404", "not_found")
+        )
+
+    def _invoke_gemini_once(
+        self,
+        client: Any,
+        model_id: str,
+        context: EvidenceContext,
+        user_content: str,
+        now_str: str,
+    ) -> tuple[Optional[AiGuidanceModelOutput], Optional[AiGuidanceResponse]]:
+        from google.genai import types
+
+        config = types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=AiGuidanceModelOutput,
+            temperature=0.1,
+            system_instruction=SYSTEM_PROMPT,
+        )
+
+        response = client.models.generate_content(
+            model=model_id,
+            contents=user_content,
+            config=config,
+        )
+
+        if hasattr(response, "candidates") and response.candidates:
+            candidate = response.candidates[0]
+            finish_reason = getattr(candidate, "finish_reason", None)
+            if finish_reason and str(finish_reason).upper() in ("SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT"):
+                logger.warning("AI Guidance | Gemini blocked request by safety policy: %s", finish_reason)
+                return None, AiGuidanceResponse(
+                    finding_id=context.finding_id,
+                    canonical_id=context.canonical_id,
+                    status="INSUFFICIENT_EVIDENCE",
+                    model_id=model_id,
+                    prompt_version=PROMPT_SCHEMA_VERSION,
+                    evidence_fingerprint=context.fingerprint,
+                    summary="Model declined to generate guidance for this finding due to provider safety policy.",
+                    technical_explanation=f"Provider refusal / safety block: {finish_reason}",
+                    limitations=["The model refused to process the advisory text under safety policies."],
+                    cached=False,
+                    generated_at=now_str,
+                    message="Model refused response due to safety filter.",
+                )
+
+        model_output: Optional[AiGuidanceModelOutput] = None
+        parsed_data = getattr(response, "parsed", None)
+        if parsed_data:
+            if isinstance(parsed_data, AiGuidanceModelOutput):
+                model_output = parsed_data
+            elif isinstance(parsed_data, dict):
+                model_output = AiGuidanceModelOutput.model_validate(parsed_data)
+
+        if not model_output and getattr(response, "text", None):
+            cleaned = _clean_json_text(response.text)
+            model_output = AiGuidanceModelOutput.model_validate_json(cleaned)
+
+        if not model_output:
+            logger.error("AI Guidance | Gemini output parsing failed (null parsed output)")
+            return None, AiGuidanceResponse(
+                finding_id=context.finding_id,
+                canonical_id=context.canonical_id,
+                status="ERROR",
+                model_id=model_id,
+                prompt_version=PROMPT_SCHEMA_VERSION,
+                evidence_fingerprint=context.fingerprint,
+                generated_at=now_str,
+                message="Failed to parse structured model output from Gemini.",
+            )
+
+        return model_output, None
+
     def _call_gemini(
         self,
         api_key: str,
@@ -321,9 +401,9 @@ class AiGuidanceService:
         context: EvidenceContext,
         user_content: str,
         now_str: str,
-    ) -> tuple[Optional[AiGuidanceModelOutput], Optional[AiGuidanceResponse]]:
-        """Invokes Google Gemini with structured JSON output and bounded timeout."""
-        timeout = get_gemini_timeout_seconds()
+    ) -> tuple[Optional[AiGuidanceModelOutput], Optional[AiGuidanceResponse], str]:
+        """Invokes Google Gemini with structured JSON output and automatic fast-model fallback."""
+        timeout = min(get_gemini_timeout_seconds(), 25.0)
         client = self._get_gemini_client(api_key, timeout)
 
         logger.info(
@@ -334,73 +414,40 @@ class AiGuidanceService:
         )
 
         try:
-            from google.genai import types
-
-            config = types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=AiGuidanceModelOutput,
-                temperature=0.1,
-                system_instruction=SYSTEM_PROMPT,
+            model_output, err_resp = self._invoke_gemini_once(
+                client=client,
+                model_id=model_id,
+                context=context,
+                user_content=user_content,
+                now_str=now_str,
             )
-
-            response = client.models.generate_content(
-                model=model_id,
-                contents=user_content,
-                config=config,
-            )
-
-            # Check candidate finish reason / safety blocks
-            if hasattr(response, "candidates") and response.candidates:
-                candidate = response.candidates[0]
-                finish_reason = getattr(candidate, "finish_reason", None)
-                if finish_reason and str(finish_reason).upper() in ("SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT"):
-                    logger.warning("AI Guidance | Gemini blocked request by safety policy: %s", finish_reason)
-                    return None, AiGuidanceResponse(
-                        finding_id=context.finding_id,
-                        canonical_id=context.canonical_id,
-                        status="INSUFFICIENT_EVIDENCE",
-                        model_id=model_id,
-                        prompt_version=PROMPT_SCHEMA_VERSION,
-                        evidence_fingerprint=context.fingerprint,
-                        summary="Model declined to generate guidance for this finding due to provider safety policy.",
-                        technical_explanation=f"Provider refusal / safety block: {finish_reason}",
-                        limitations=["The model refused to process the advisory text under safety policies."],
-                        cached=False,
-                        generated_at=now_str,
-                        message="Model refused response due to safety filter.",
-                    )
-
-            # Extract structured output from .parsed or .text
-            model_output: Optional[AiGuidanceModelOutput] = None
-            parsed_data = getattr(response, "parsed", None)
-            if parsed_data:
-                if isinstance(parsed_data, AiGuidanceModelOutput):
-                    model_output = parsed_data
-                elif isinstance(parsed_data, dict):
-                    model_output = AiGuidanceModelOutput.model_validate(parsed_data)
-
-            if not model_output and getattr(response, "text", None):
-                cleaned = _clean_json_text(response.text)
-                model_output = AiGuidanceModelOutput.model_validate_json(cleaned)
-
-            if not model_output:
-                logger.error("AI Guidance | Gemini output parsing failed (null parsed output)")
-                return None, AiGuidanceResponse(
-                    finding_id=context.finding_id,
-                    canonical_id=context.canonical_id,
-                    status="ERROR",
-                    model_id=model_id,
-                    prompt_version=PROMPT_SCHEMA_VERSION,
-                    evidence_fingerprint=context.fingerprint,
-                    generated_at=now_str,
-                    message="Failed to parse structured model output from Gemini.",
-                )
-
-            return model_output, None
+            return model_output, err_resp, model_id
 
         except Exception as exc:
             err_msg = str(exc)
-            logger.warning("AI Guidance | Gemini request failed: %s", exc)
+            fallback_model = get_gemini_fallback_model(model_id)
+            if fallback_model != model_id and self._is_retryable_gemini_error(err_msg):
+                logger.warning(
+                    "AI Guidance | Primary model '%s' failed (%s); retrying with '%s'",
+                    model_id,
+                    err_msg,
+                    fallback_model,
+                )
+                try:
+                    fallback_client = self._get_gemini_client(api_key, timeout)
+                    model_output, err_resp = self._invoke_gemini_once(
+                        client=fallback_client,
+                        model_id=fallback_model,
+                        context=context,
+                        user_content=user_content,
+                        now_str=now_str,
+                    )
+                    return model_output, err_resp, fallback_model
+                except Exception as fallback_exc:
+                    err_msg = str(fallback_exc)
+                    model_id = fallback_model
+
+            logger.warning("AI Guidance | Gemini request failed: %s", err_msg)
             return None, AiGuidanceResponse(
                 finding_id=context.finding_id,
                 canonical_id=context.canonical_id,
@@ -410,7 +457,7 @@ class AiGuidanceService:
                 evidence_fingerprint=context.fingerprint,
                 generated_at=now_str,
                 message=f"Gemini provider error: {err_msg}",
-            )
+            ), model_id
 
     def _call_openai(
         self,

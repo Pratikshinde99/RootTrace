@@ -17,8 +17,10 @@ load_dotenv()
 
 # Configurable model identifiers
 DEFAULT_OPENAI_MODEL = "gpt-6-luna"
-DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
-DEFAULT_TIMEOUT_SECONDS = 60.0
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite"
+SECONDARY_GEMINI_MODEL = "gemini-3.5-flash"
+DEFAULT_TIMEOUT_SECONDS = 30.0
 PROMPT_SCHEMA_VERSION = "rt-guidance-v1.0"
 
 
@@ -48,6 +50,13 @@ def get_gemini_api_key() -> Optional[str]:
 def get_gemini_model() -> str:
     """Retrieve configured Gemini model identifier without code changes."""
     return os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+
+
+def get_gemini_fallback_model(primary_model: str) -> str:
+    """Return fast fallback Gemini model when primary hits deadline/timeout or 404."""
+    if primary_model.strip().lower() != FALLBACK_GEMINI_MODEL:
+        return FALLBACK_GEMINI_MODEL
+    return SECONDARY_GEMINI_MODEL
 
 
 def get_gemini_timeout_seconds() -> float:
